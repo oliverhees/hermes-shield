@@ -201,9 +201,12 @@ The script tests `ssh` through the tunnel. Once it works, **everything goes thro
 **The SSH key problem:** On Hetzner you can't give an existing server a new SSH key. A rebuild keeps the old keys. If you no longer have the old key, the rescue system solves it:
 
 1. At login the script says it doesn't know your key → choose **option 2**
-2. Hetzner Console → server → tab **Rescue** → **Enable rescue & power cycle** (linux64)
-3. Copy the **root password** shown (valid for the rescue system only)
-4. Press Enter in the script and type the password
+2. Hetzner Console → left **Security → SSH Keys** → add your new public key (the script shows it and copies it to your clipboard)
+3. Server → tab **Rescue** → linux64 → under **SSH key** **select** that key → **Enable rescue & power cycle**
+   - ⚠️ **Not** "Reset root password": that applies to the normal system, where password login is disabled
+4. Wait about 60 seconds, then press Enter in the script
+
+Without an SSH key it works too: Hetzner then shows a rescue password you type into the script. The key route is more reliable, because pasted passwords often lose characters.
 
 The script:
 - logs into the rescue system

@@ -55,9 +55,10 @@ sudo /opt/hermes-shield/install.sh --status    # Was ist gerade aktiv?
 
 Kein Grund, den Server zu löschen.
 
-1. Hetzner Console → Server → Reiter **Rescue** → **Rescue aktivieren & Neustart** (linux64)
-2. Root-Passwort kopieren
-3. Auf dem Laptop `bash start.sh` (bzw. `.\start.ps1`) → beim Login **Weg 2: Rescue-System** wählen
+1. Auf dem Laptop `bash start.sh` (bzw. `.\start.ps1`) → beim Login **Weg 2: Rescue-System** wählen
+2. Hetzner Console → **Security → SSH Keys** → den angezeigten Schlüssel hinzufügen
+3. Server → Reiter **Rescue** → linux64 → diesen **SSH-Key auswählen** → **Rescue aktivieren & Neustart** (nicht „Root-Passwort zurücksetzen“)
+4. 60 Sekunden warten, im Script Enter
 
 Das Script trägt deinen neuen Schlüssel direkt auf der Platte ein und startet normal neu.
 
@@ -115,9 +116,10 @@ sudo /opt/hermes-shield/install.sh --status    # what is active right now?
 
 No need to delete the server.
 
-1. Hetzner Console → server → tab **Rescue** → **Enable rescue & power cycle** (linux64)
-2. Copy the root password
-3. On your laptop run `bash start.sh` (or `.\start.ps1`) → at login choose **option 2: rescue system**
+1. On your laptop run `bash start.sh` (or `.\start.ps1`) → at login choose **option 2: rescue system**
+2. Hetzner Console → **Security → SSH Keys** → add the key shown
+3. Server → tab **Rescue** → linux64 → **select that SSH key** → **Enable rescue & power cycle** (not "Reset root password")
+4. Wait 60 seconds, press Enter in the script
 
 The script writes your new key straight onto the disk and reboots normally.
 

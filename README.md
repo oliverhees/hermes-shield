@@ -232,9 +232,12 @@ Das Script testet `ssh` durch den Tunnel. Klappt es, läuft **ab jetzt alles dur
 **Das SSH-Key-Problem:** Bei Hetzner kannst du einem bestehenden Server keinen neuen SSH-Key geben. Ein Rebuild übernimmt die alten Keys. Hast du den alten Schlüssel nicht mehr, hilft das Rescue-System:
 
 1. Das Script meldet beim Login „kennt deinen Schlüssel nicht“ → **Weg 2** wählen
-2. Hetzner Console → Server → Reiter **Rescue** → **Rescue aktivieren & Neustart** (linux64)
-3. Das angezeigte **Root-Passwort** kopieren (gilt nur fürs Rescue-System)
-4. Im Script Enter drücken und das Passwort eingeben
+2. Hetzner Console → links **Security → SSH Keys** → deinen neuen öffentlichen Schlüssel hinzufügen (das Script zeigt ihn an und legt ihn in die Zwischenablage)
+3. Server → Reiter **Rescue** → linux64 → bei **SSH-Key** diesen Schlüssel **auswählen** → **Rescue aktivieren & Neustart**
+   - ⚠️ **Nicht** „Root-Passwort zurücksetzen“: Das gilt fürs normale System, und dort ist der Passwort-Login aus
+4. Etwa 60 Sekunden warten, dann im Script Enter
+
+Ohne SSH-Key geht es auch: Dann zeigt Hetzner ein Rescue-Passwort, das du im Script eingibst. Der Weg mit Schlüssel ist zuverlässiger, weil beim Einfügen von Passwörtern gern Zeichen verloren gehen.
 
 Das Script:
 - loggt sich ins Rescue-System ein
