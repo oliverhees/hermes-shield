@@ -51,10 +51,14 @@ next_up() {
   [ -n "${3:-}" ] && printf '  %s⏸ Du musst jetzt:%s %s\n' "$C_YELLOW$C_BOLD" "$C_RESET" "$3"
   printf '\n'
 }
-pause_enter() { printf '  %s[Enter] wenn du so weit bist%s ' "$C_BOLD" "$C_RESET"; read -r _ </dev/tty || true; }
-ask_value() { local a; read -r -p "  $1 [$2] " a </dev/tty || a=""; printf '%s' "${a:-$2}"; }
+pause_enter() { flush_tty; printf '  %s[Enter] wenn du so weit bist%s ' "$C_BOLD" "$C_RESET"; read -r _ </dev/tty || true; }
+# Tasten, die waehrend des Wartens gedrueckt wurden, verwerfen. Sonst beantwortet
+# ein frueheres Enter die naechste Frage, bevor sie ueberhaupt gelesen wurde.
+flush_tty() { local _x; while read -r -t 0.05 -n 1 _x </dev/tty 2>/dev/null; do :; done; }
+ask_value() { local a; flush_tty; read -r -p "  $1 [$2] " a </dev/tty || a=""; printf '%s' "${a:-$2}"; }
 ask_yn() {
   local a hint; [ "${2:-n}" = "j" ] && hint="[J/n]" || hint="[j/N]"
+  flush_tty
   read -r -p "  $1 $hint " a </dev/tty || a=""; a="${a:-${2:-n}}"
   # tr statt ${a,,}: das bash 3.2 auf dem Mac kennt die Kleinschreib-Ersetzung nicht.
   case "$(printf '%s' "$a" | tr '[:upper:]' '[:lower:]')" in j|ja|y|yes) return 0 ;; *) return 1 ;; esac
@@ -460,11 +464,12 @@ until wait_ssh 120; do
       say "  Der Server antwortet, kennt deinen Schluessel aber noch nicht. Zwei Wege:"
       say "    1  Ich habe ein Root-Passwort (Mail vom Anbieter, z. B. netcup/Contabo)"
       say "    2  Hetzner: ueber das Rescue-System (wenn der Schluessel sich nicht aendern laesst)"
-      weg="$(ask_value 'Welcher Weg? (1, 2 oder Enter = nochmal warten)' '')"
+      weg="$(ask_value 'Welcher Weg? (1 oder 2, Enter = nochmal versuchen)' '')"
       case "$weg" in
-        1) install_key_with_password; continue ;;
-        2) install_key_via_rescue; continue ;;
-      esac ;;
+        1) install_key_with_password ;;
+        2) install_key_via_rescue ;;
+      esac
+      continue ;;
     *"Connection refused"*)  say "  SSH sagt: Verbindung abgelehnt. Der Server bootet wahrscheinlich noch." ;;
     *"timed out"*|*"No route"*) say "  SSH sagt: keine Antwort. IP pruefen, oder der Server ist noch nicht fertig." ;;
     "") ;;

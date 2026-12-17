@@ -97,8 +97,14 @@ function Wait-Enter {
     $null = Read-Host
 }
 
+function Clear-TypeAhead {
+    # Waehrend des Wartens gedrueckte Tasten verwerfen
+    try { while ([Console]::KeyAvailable) { $null = [Console]::ReadKey($true) } } catch { }
+}
+
 function Read-Value {
     param([string]$Frage, [string]$Default = '')
+    Clear-TypeAhead
     $antwort = Read-Host ('  ' + $Frage + ' [' + $Default + ']')
     if ($null -eq $antwort) { $antwort = '' }
     $antwort = $antwort.Trim()
@@ -608,9 +614,10 @@ while (-not (Wait-Ssh 120)) {
         Show-Say '  Der Server antwortet, kennt deinen Schluessel aber noch nicht. Zwei Wege:'
         Show-Say '    1  Ich habe ein Root-Passwort (Mail vom Anbieter, z. B. netcup/Contabo)'
         Show-Say '    2  Hetzner: ueber das Rescue-System'
-        $weg = Read-Value 'Welcher Weg? (1, 2 oder Enter = nochmal warten)' ''
-        if ($weg -eq '1') { Install-KeyWithPassword $PubKey; continue }
-        if ($weg -eq '2') { Install-KeyViaRescue $PubKey; continue }
+        $weg = Read-Value 'Welcher Weg? (1 oder 2, Enter = nochmal versuchen)' ''
+        if ($weg -eq '1') { Install-KeyWithPassword $PubKey }
+        if ($weg -eq '2') { Install-KeyViaRescue $PubKey }
+        continue
     } elseif ($SshLastErr -ne '') {
         Show-Say ('  SSH sagt: ' + (@($SshLastErr -split "`n")[-1]))
     }
