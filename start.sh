@@ -112,6 +112,10 @@ wait_ssh() {
   printf '  Warte auf den Server '
   while [ "$t" -lt "$max" ]; do
     ssh_ok && { printf '\n'; return 0; }
+    # Server antwortet, lehnt aber ab: Warten bringt nichts, sofort zur Auswahl.
+    case "$SSH_LAST_ERR" in
+      *"Permission denied"*|*"HOST IDENTIFICATION HAS CHANGED"*) printf '\n'; return 1 ;;
+    esac
     printf '.'; sleep 5; t=$(( t + 5 ))
   done
   printf '\n'; return 1

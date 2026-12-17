@@ -246,6 +246,8 @@ function Wait-Ssh {
     $t = 0
     while ($t -lt $MaxSekunden) {
         if (Test-SshLogin) { Write-Host ''; return $true }
+        # Server antwortet, lehnt aber ab: Warten bringt nichts, sofort zur Auswahl.
+        if ($script:SshLastErr -match 'Permission denied|HOST IDENTIFICATION HAS CHANGED') { Write-Host ''; return $false }
         Write-Host '.' -NoNewline
         Start-Sleep -Seconds 5
         $t = $t + 5
