@@ -255,6 +255,34 @@ Danach geht es ganz normal weiter. **Kein neuer Server, kein Tarifwechsel.**
 
 ---
 
+## 📦 Pakete für Hermes (ohne root)
+
+Viele Repos brauchen Systempakete: Compiler, Bibliotheken, Tools. Volles sudo wäre aber root, und dann wäre der wichtigste Schutz weg.
+
+**Die Lösung: Hermes bekommt genau einen Befehl mit Root-Rechten.**
+
+```bash
+sudo hermes-apt <paket> [paket …]     # installieren, nur aus den offiziellen Ubuntu-Quellen
+sudo hermes-apt --update              # Paketlisten aktualisieren
+sudo hermes-apt --search <begriff>    # Paket suchen
+sudo hermes-apt --list                # was wurde über hermes-apt installiert?
+```
+
+| | |
+|---|---|
+| ✅ Erlaubt | jedes normale Paket aus den Ubuntu-Quellen (max. 30 auf einmal) |
+| ❌ Verhindert | lokale `.deb`-Dateien, Optionen (`-o …`), Versionen, fremde Quellen. Das sind die bekannten Wege von `apt install` zu root |
+| ❌ Gesperrt | Pakete, die Zugang oder Schutz ändern: SSH, sudo, Firewall, VPN, Docker, apt/dpkg, systemd |
+| 📝 Protokoll | jede Installation in `/var/log/hermes-apt.log` |
+
+Dazu installiert das Script eine **Grundausstattung**, mit der die meisten Repos sofort laufen: `build-essential`, `pkg-config`, `cmake`, `python3-dev`, `python3-venv`, `libssl-dev`, `libffi-dev`, `ffmpeg`, `imagemagick`, `jq`, `ripgrep` und weitere.
+
+Hermes erfährt das über `/home/hermes/AGENTS.md`. Python-, Node-, Rust- und Go-Pakete installiert er ohnehin ohne root in seinem eigenen Ordner (`uv`, `npm`, `cargo`, `go install`).
+
+Nachträglich einschalten: `sudo /opt/hermes-shield/install.sh --hermes-apt`
+
+---
+
 ## 📱 Hermes-App verbinden
 
 Die Hermes-App verbindet sich so:
@@ -330,6 +358,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 | `--apply` | Alles einrichten (von Hand) |
 | `--hermes-setup` | Hermes einrichten: Modell, Messenger, Hintergrunddienst |
 | `--app` | Zugang für die Hermes-App anlegen |
+| `--hermes-apt` | Hermes Pakete installieren lassen (`sudo hermes-apt`, ohne root) |
 | `--app-info` | App-Daten und Schlüssel-QR nochmal anzeigen |
 | `--handy-qr` | WireGuard-QR fürs Handy nochmal anzeigen |
 | `--lockdown` | SSH nur noch durch den Tunnel |
@@ -371,6 +400,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 | 5 | `lib/40-ssh.sh` | Nur Schlüssel, kein Passwort | ⏱️ |
 | 6 | `lib/50-firewall.sh` | ufw: nur SSH + Tunnel | ⏱️ |
 | 7 | `lib/60-hermes.sh` | Hermes (offizieller Installer) + nächtliches Update | – |
+| 7b | `lib/65-hermes-apt.sh` | Grundausstattung + `sudo hermes-apt` (nur Pakete, kein root) | – |
 | 8 | `lib/70-app.sh` | App-Benutzer, Schlüssel, Webapp-Login, Export | – |
 | 9 | `lib/50-firewall.sh` | Lockdown: SSH nur noch durch den Tunnel | ⏱️ |
 
@@ -422,7 +452,7 @@ Ein systemd-Timer (`hermes-shield-update.timer`) ruft jede Nacht `hermes update`
 <details>
 <summary><b>Kann Hermes trotzdem Programme installieren?</b></summary>
 
-In seinem eigenen Bereich ja (Python-Pakete, Tools unter `/home/hermes`). Systemweit nicht, er hat kein sudo. Genau das ist der Schutz.
+Ja. In seinem eigenen Bereich ohnehin (Python, Node, Rust, Go unter `/home/hermes`). Systempakete über `sudo hermes-apt <paket>`, siehe [Pakete für Hermes](#-pakete-für-hermes-ohne-root). Volles sudo bekommt er nicht. Genau das ist der Schutz.
 </details>
 
 <details>

@@ -14,7 +14,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB_DIR="$SCRIPT_DIR/lib"
 
-for modul in 00-common 00-preflight 05-guard 10-system 15-adminuser 20-hermesuser 30-wireguard 40-ssh 50-firewall 60-hermes 70-app 99-report; do
+for modul in 00-common 00-preflight 05-guard 10-system 15-adminuser 20-hermesuser 30-wireguard 40-ssh 50-firewall 60-hermes 65-hermes-apt 70-app 99-report; do
   # shellcheck source=/dev/null
   . "$LIB_DIR/$modul.sh" || { echo "Modul fehlt: $modul.sh" >&2; exit 1; }
 done
@@ -39,6 +39,7 @@ usage() {
     sudo ./install.sh --update        Hermes jetzt sofort aktualisieren
     sudo ./install.sh --app-info      App-Daten und Schluessel-QR nochmal anzeigen
     sudo ./install.sh --handy-qr      WireGuard-QR fuers Handy nochmal anzeigen
+    sudo ./install.sh --hermes-apt    Hermes Pakete installieren lassen (sudo hermes-apt, ohne root)
     sudo ./install.sh --confirm       Rueckfall-Timer entschaerfen ("ich komme noch rein")
     sudo ./install.sh --undo          SSH/Firewall/Lockdown zurueckrollen
 
@@ -58,6 +59,7 @@ while [ $# -gt 0 ]; do
     --setup)        MODUS="setup"; DRY_RUN=0 ;;
     --apply)        MODUS="apply"; DRY_RUN=0 ;;
     --app)          MODUS="app"; DRY_RUN=0 ;;
+    --hermes-apt)   MODUS="hermes-apt"; DRY_RUN=0 ;;
     --app-info)     MODUS="app-info"; DRY_RUN=0 ;;
     --handy-qr)     MODUS="handy-qr"; DRY_RUN=0 ;;
     --hermes-setup) MODUS="hermes-setup"; DRY_RUN=0 ;;
@@ -101,7 +103,7 @@ case "$MODUS" in
     say "System : $OS_NAME ($ARCH)"
     say "Log    : $LOG_FILE"
     printf '\nAbgeschlossene Phasen:\n'
-    for p in system adminuser hermesuser wireguard ssh firewall hermes app lockdown; do
+    for p in system adminuser hermesuser wireguard ssh firewall hermes hermes_apt app lockdown; do
       state_has "phase.$p" && ok "$p ($(state_get "phase.$p"))" || skip "$p"
     done
     printf '\nHermes:\n'
@@ -165,6 +167,10 @@ case "$MODUS" in
     banner; need_root; detect_system; phase_app
     ;;
 
+  hermes-apt)
+    banner; need_root; detect_system; phase_hermes_apt
+    ;;
+
   app-info)
     app_show
     ;;
@@ -209,6 +215,7 @@ case "$MODUS" in
       state_set "tunnel.ok" "manuell"
     fi
     phase_hermes
+    phase_hermes_apt
     if ! as_hermes "systemctl --user is-active hermes-gateway" >/dev/null 2>&1; then
       hermes_setup_interactive
     else
@@ -238,6 +245,7 @@ case "$MODUS" in
            "rm -f $SSHD_DROPIN; sshd -t && (systemctl reload ssh || systemctl reload sshd)"
     phase_firewall
     phase_hermes
+    phase_hermes_apt
     phase_report
     if [ "$DRY_RUN" = "1" ]; then
       printf '\n  %sDas war der Trockenlauf.%s Nichts wurde geaendert.\n' "$C_BOLD" "$C_RESET"

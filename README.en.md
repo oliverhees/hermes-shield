@@ -224,6 +224,34 @@ Then everything continues as usual. **No new server, no plan change.**
 
 ---
 
+## 📦 Packages for Hermes (without root)
+
+Many repos need system packages: compilers, libraries, tools. Full sudo would mean root, and the most important protection would be gone.
+
+**The solution: Hermes gets exactly one command with root rights.**
+
+```bash
+sudo hermes-apt <package> [package …]   # install, official Ubuntu sources only
+sudo hermes-apt --update                # refresh package lists
+sudo hermes-apt --search <term>         # search packages
+sudo hermes-apt --list                  # what was installed via hermes-apt?
+```
+
+| | |
+|---|---|
+| ✅ Allowed | any regular package from the Ubuntu sources (max. 30 at once) |
+| ❌ Prevented | local `.deb` files, options (`-o …`), versions, foreign sources: the known ways from `apt install` to root |
+| ❌ Blocked | packages that change access or protection: SSH, sudo, firewall, VPN, Docker, apt/dpkg, systemd |
+| 📝 Log | every install in `/var/log/hermes-apt.log` |
+
+The script also installs a **base kit** so most repos work right away: `build-essential`, `pkg-config`, `cmake`, `python3-dev`, `python3-venv`, `libssl-dev`, `libffi-dev`, `ffmpeg`, `imagemagick`, `jq`, `ripgrep` and more.
+
+Hermes learns about this from `/home/hermes/AGENTS.md`. Python, Node, Rust and Go packages it installs without root in its own folder anyway (`uv`, `npm`, `cargo`, `go install`).
+
+Enable later: `sudo /opt/hermes-shield/install.sh --hermes-apt`
+
+---
+
 ## 📱 Connect the Hermes app
 
 The Hermes app connects like this:
@@ -299,6 +327,7 @@ With `--apply` you test SSH and the firewall yourself in a **second terminal** a
 | `--apply` | set everything up (manual mode) |
 | `--hermes-setup` | set up Hermes: model, messenger, background service |
 | `--app` | create Hermes app access |
+| `--hermes-apt` | let Hermes install packages (`sudo hermes-apt`, no root) |
 | `--app-info` | show app data and key QR again |
 | `--handy-qr` | show the phone's WireGuard QR again |
 | `--lockdown` | SSH only through the tunnel |
@@ -364,7 +393,7 @@ A systemd timer (`hermes-shield-update.timer`) runs `hermes update` as user `her
 <details>
 <summary><b>Can Hermes still install software?</b></summary>
 
-In its own space, yes (Python packages, tools under `/home/hermes`). System-wide, no: it has no sudo. That's the whole point.
+Yes. In its own space anyway (Python, Node, Rust, Go under `/home/hermes`). System packages via `sudo hermes-apt <package>`, see [Packages for Hermes](#-packages-for-hermes-without-root). It never gets full sudo. That's the whole point.
 </details>
 
 <details>

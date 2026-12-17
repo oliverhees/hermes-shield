@@ -17,7 +17,7 @@ hermes-shield läuft als root auf fremden Servern und erzeugt Zugangsschlüssel.
 
 - Das Script kann den Zugang kappen, **ohne** dass vorher ein Rückfall-Timer scharf ist
 - Der App-Benutzer (`hermesapp`) kann mehr als den Tunnel zu `127.0.0.1:9120` (Shell, andere Ziele, Agent-Forwarding)
-- Der Hermes-Benutzer bekommt Root- oder sudo-Rechte
+- Der Hermes-Benutzer bekommt Root- oder sudo-Rechte, oder `hermes-apt` lässt sich zu mehr als einer Paketinstallation aus den offiziellen Quellen missbrauchen
 - Schlüssel, Passwörter oder WireGuard-Configs mit zu weiten Dateirechten oder im Log
 - Port 9120 oder ein anderer Hermes-Port wird von außen erreichbar
 - Alles, wodurch der Server am Ende weniger dicht ist als vorher
