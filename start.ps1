@@ -379,12 +379,17 @@ function Install-KeyWithPassword {
 # Hetzner-Rescue: Schluessel direkt auf die Platte schreiben.
 function Install-KeyViaRescue {
     param([string]$PubKey)
+    try { Set-Clipboard -Value $PubKey } catch { }
     Write-Host ''
     Show-Say '  Schluessel ueber das Rescue-System eintragen'
-    Show-Say '   1. Hetzner Console -> dein Server -> Reiter "Rescue"'
-    Show-Say '   2. "Rescue aktivieren & Neustart" (Betriebssystem: linux64)'
-    Show-Say '   3. Das angezeigte Root-Passwort kopieren (gilt NUR fuer das Rescue-System)'
-    Show-Say '   4. Etwa 30 Sekunden warten, dann hier Enter'
+    Show-Say '  Weg A (empfohlen, ohne Passwort):'
+    Show-Say '   1. Hetzner Console -> links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen"'
+    Show-Say '      Diesen Schluessel einfuegen (liegt in der Zwischenablage):'
+    Show-Say ('      ' + $PubKey)
+    Show-Say '   2. Server -> Reiter "Rescue" -> linux64 -> bei "SSH-Key" diesen Schluessel AUSWAEHLEN'
+    Show-Say '      -> "Rescue aktivieren & Neustart"   (NICHT "Root-Passwort zuruecksetzen")'
+    Show-Say '   3. Etwa 60 Sekunden warten, dann hier Enter'
+    Show-Say '  Weg B: wie oben ohne SSH-Key, dann das angezeigte Rescue-Passwort (Rechtsklick fuegt ein).'
     Wait-Enter
     $skript = @"
 set -e
@@ -404,8 +409,25 @@ echo SCHLUESSEL_OK
 (sleep 2; reboot) >/dev/null 2>&1 &
 
 "@
-    Show-Say '  Gleich fragt SSH nach dem Rescue-Passwort (Eingabe bleibt unsichtbar).'
-    $aus = Invoke-WithPassword -Skript $skript -FremderHostKey
+    # Weg A: mit Schluessel, bis zu 2 Minuten (Rescue braucht nach dem Neustart etwas)
+    $aus = ''
+    $t = 0
+    Write-Host '  Versuche das Rescue-System mit deinem Schluessel ' -NoNewline
+    while ($t -lt 120) {
+        $roh = ($skript -replace "`r", '') | & ssh.exe -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR `
+            -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -i $Key ('root@' + (Get-State 'ip')) 'bash -s' 2>&1
+        $aus = ((@($roh) | ForEach-Object { [string]$_ }) -join "`n")
+        if ($aus -match 'SCHLUESSEL_OK|KEINE_ROOTPARTITION|KEIN_LINUX') { break }
+        if ($aus -match 'Permission denied' -and $t -ge 20) { break }
+        Write-Host '.' -NoNewline
+        Start-Sleep -Seconds 10
+        $t = $t + 10
+    }
+    Write-Host ''
+    if ($aus -notmatch 'SCHLUESSEL_OK|KEINE_ROOTPARTITION|KEIN_LINUX') {
+        Show-Say '  Mit Schluessel ging es nicht. Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar).'
+        $aus = Invoke-WithPassword -Skript $skript -FremderHostKey
+    }
     if ($aus -match 'SCHLUESSEL_OK') {
         Show-Ok 'Schluessel auf der Platte eingetragen. Der Server startet jetzt normal neu.'
         Remove-HostKey (Get-State 'ip')
@@ -416,6 +438,8 @@ echo SCHLUESSEL_OK
         Show-Warn 'Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 24.04, dann nochmal.'
     } else {
         Show-Warn ('Hat nicht geklappt: ' + $aus)
+        Show-Say  '  Haeufigste Gruende: "Root-Passwort zuruecksetzen" statt "Rescue aktivieren & Neustart" geklickt,'
+        Show-Say  '  oder der Server ist noch nicht neu gestartet. Am sichersten: Weg A mit SSH-Key.'
     }
 }
 

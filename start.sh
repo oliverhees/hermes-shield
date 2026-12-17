@@ -401,17 +401,26 @@ install_key_with_password() {
 # Hetzner-Rescue: Schluessel direkt auf die Platte schreiben. Fuer Server, bei
 # denen man den Schluessel nicht mehr aendern kann (Rebuild behaelt die alten Keys).
 install_key_via_rescue() {
+  printf '%s' "$PUBKEY" | clipboard >/dev/null 2>&1 || true
   cat <<RESCUE
 
   $(printf '%s' "$C_BOLD")Schluessel ueber das Rescue-System eintragen$(printf '%s' "$C_RESET")
 
-   1. Hetzner Console → dein Server → Reiter "Rescue"
-   2. "Rescue aktivieren & Neustart" (Betriebssystem: linux64)
-   3. Das angezeigte Root-Passwort kopieren (gilt NUR fuer das Rescue-System)
-   4. Etwa 30 Sekunden warten, dann hier Enter
+  $(printf '%s' "$C_BOLD")Weg A (empfohlen, ohne Passwort):$(printf '%s' "$C_RESET")
+   1. Hetzner Console → links "Security" → "SSH Keys" → "SSH-Key hinzufuegen"
+      Diesen Schluessel einfuegen (liegt schon in der Zwischenablage):
+      $PUBKEY
+   2. Dein Server → Reiter "Rescue" → Betriebssystem linux64
+      → bei "SSH-Key" genau diesen Schluessel AUSWAEHLEN
+      → "Rescue aktivieren & Neustart"   (NICHT "Root-Passwort zuruecksetzen")
+   3. Etwa 60 Sekunden warten, dann hier Enter
 
-  Ich logge mich dann mit dem Passwort ins Rescue-System ein, trage deinen
-  Schluessel auf der Platte ein und starte den Server normal neu.
+  $(printf '%s' "$C_BOLD")Weg B (mit Passwort):$(printf '%s' "$C_RESET")
+   Wie oben, aber ohne SSH-Key. Hetzner zeigt dann ein Rescue-Passwort.
+   Einfuegen im Terminal: Strg+Umschalt+V (Linux) bzw. Cmd+V (Mac), man sieht nichts.
+
+  Ich logge mich ins Rescue-System ein, trage deinen Schluessel auf der
+  Platte ein und starte den Server normal neu.
 
 RESCUE
   pause_enter
@@ -434,12 +443,29 @@ echo SCHLUESSEL_OK
 (sleep 2; reboot) >/dev/null 2>&1 &
 SKRIPT
 )"
-  local aus
-  say "  Gleich fragt SSH nach dem Rescue-Passwort (Eingabe bleibt unsichtbar)."
-  aus="$(printf '%s\n' "$skript" | ssh -o PubkeyAuthentication=no \
-        -o PreferredAuthentications=password,keyboard-interactive \
-        -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-        "root@$(state_get ip)" 'bash -s' 2>&1)"
+  local aus="" t=0 ropts
+  ropts=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
+  # Weg A: mit deinem Schluessel (falls beim Rescue ausgewaehlt). Bis zu 2 Minuten,
+  # denn das Rescue-System braucht nach dem Neustart etwas.
+  printf '  Versuche das Rescue-System mit deinem Schluessel '
+  while [ "$t" -lt 120 ]; do
+    aus="$(printf '%s\n' "$skript" | ssh "${ropts[@]}" -o BatchMode=yes -o IdentitiesOnly=yes \
+          -i "$KEY" "root@$(state_get ip)" 'bash -s' 2>&1)"
+    case "$aus" in *SCHLUESSEL_OK*|*KEINE_ROOTPARTITION*|*KEIN_LINUX*) break ;; esac
+    # Rescue laeuft schon, nimmt den Schluessel aber nicht: gleich zum Passwort.
+    case "$aus" in *"Permission denied"*) [ "$t" -ge 20 ] && break ;; esac
+    printf '.'; sleep 10; t=$(( t + 10 ))
+  done
+  printf '\n'
+  # Weg B: Passwort
+  case "$aus" in
+    *SCHLUESSEL_OK*|*KEINE_ROOTPARTITION*|*KEIN_LINUX*) ;;
+    *)
+      say "  Mit Schluessel ging es nicht. Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar)."
+      aus="$(printf '%s\n' "$skript" | ssh "${ropts[@]}" -o PubkeyAuthentication=no \
+            -o PreferredAuthentications=password,keyboard-interactive \
+            "root@$(state_get ip)" 'bash -s' 2>&1)" ;;
+  esac
   case "$aus" in
     *SCHLUESSEL_OK*)
       ok "Schluessel auf der Platte eingetragen. Der Server startet jetzt normal neu."
@@ -447,7 +473,12 @@ SKRIPT
       sleep 25 ;;
     *KEINE_ROOTPARTITION*) warn "Ich finde die Systempartition nicht. Wurde der Server schon per Rebuild neu aufgesetzt?" ;;
     *KEIN_LINUX*)          warn "Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 24.04, dann nochmal." ;;
-    *) warn "Hat nicht geklappt: $(printf '%s' "$aus" | tail -n2 | tr '\n' ' ')" ;;
+    *)
+      warn "Hat nicht geklappt: $(printf '%s' "$aus" | tail -n2 | tr '\n' ' ')"
+      say  "  Haeufigste Gruende:"
+      say  "   · \"Root-Passwort zuruecksetzen\" statt \"Rescue aktivieren & Neustart\" geklickt"
+      say  "   · Rescue aktiviert, aber der Server ist noch nicht neu gestartet (Reiter Power → Neustart)"
+      say  "   · Passwort beim Einfuegen verstuemmelt → Weg A mit SSH-Key nehmen" ;;
   esac
 }
 
