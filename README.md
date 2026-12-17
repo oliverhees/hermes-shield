@@ -98,7 +98,7 @@ flowchart LR
 |---|---|---|
 | UDP **51821** | ✅ offen | WireGuard-Tunnel (dein einziger Eingang) |
 | TCP 22 (SSH) | ❌ zu (nach `--lockdown`) | nur noch durch den Tunnel |
-| TCP 9120 (Hermes-Webapp) | ❌ immer zu | lauscht nur auf `127.0.0.1`, die App kommt per SSH-Tunnel dran |
+| TCP 9120 (Hermes-Webapp) | ❌ immer zu | nur im WireGuard-Tunnel (`10.9.0.1`) und auf `127.0.0.1`, immer mit Passwort. Die App kommt per SSH-Tunnel dran |
 | alles andere | ❌ zu | – |
 
 Hermes selbst braucht **keinen** offenen Port: Telegram, Discord und die KI-Anbieter erreicht er von innen nach außen.
@@ -318,6 +318,8 @@ hermes-shield legt dafür an:
 
 > ⚠️ Nach dem Lockdown gilt: **Erst WireGuard-Tunnel AN, dann in der App verbinden.**
 
+**„Dashboard sign in failed“?** Auf `127.0.0.1` lässt Hermes keine Passwort-Anmeldung zu, nur Einmal-Links am Server. hermes-shield bindet die Webapp deshalb an die Tunnel-Adresse `10.9.0.1`. Hermes verlangt dort ein Passwort und lauscht automatisch zusätzlich auf `127.0.0.1`, wo die App ankommt. Das Script testet die Anmeldung genau so, wie die App sie macht. Neues Passwort samt Test: `sudo /opt/hermes-shield/install.sh --app-new-password`
+
 Daten und QR später nochmal anzeigen:
 
 ```bash
@@ -360,6 +362,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 | `--app` | Zugang für die Hermes-App anlegen |
 | `--hermes-apt` | Hermes Pakete installieren lassen (`sudo hermes-apt`, ohne root) |
 | `--app-info` | App-Daten und Schlüssel-QR nochmal anzeigen |
+| `--app-new-password` | neues Passwort für die App-Anmeldung, wird gleich getestet |
 | `--handy-qr` | WireGuard-QR fürs Handy nochmal anzeigen |
 | `--lockdown` | SSH nur noch durch den Tunnel |
 | `--status` | Zustand, Hermes-Version, Gateway, nächstes Auto-Update |

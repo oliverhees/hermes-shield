@@ -70,46 +70,78 @@ phase_app() {
     ok "$APP_USER darf nur den Tunnel zu 127.0.0.1:$APP_PORT oeffnen, sonst nichts"
   fi
 
-  # --- 3. Webapp an, nur lokal -------------------------------------------------
-  say "  Schalte die Hermes-Webapp ein (nur auf 127.0.0.1). Beim ersten Mal wird sie gebaut, das dauert."
-  run as_hermes "hermes webapp --no-open --host 127.0.0.1 --port $APP_PORT </dev/null"
-
-  # --- 4. Zugangsdaten fuer die Webapp ----------------------------------------
-  local web_user web_pw=""
+  # --- 3. Zugangsdaten fuer die Webapp (VOR dem Start, damit sie gleich gelten) ---
+  local web_user web_pw="" neu=0
   web_user="$(state_get app.web_user)"
   [ -n "$web_user" ] || web_user="$(state_get adminuser.name)"
   [ -n "$web_user" ] || web_user="admin"
-  web_user="$(ask_value 'Benutzername fuer die App-Anmeldung?' "$web_user")"
+  while :; do
+    web_user="$(ask_value 'Benutzername fuer die App-Anmeldung?' "$web_user")"
+    [[ "$web_user" =~ ^[A-Za-z0-9._-]{1,32}$ ]] && break
+    warn "Nur Buchstaben, Ziffern, Punkt, Strich, Unterstrich."
+  done
   if [ "$DRY_RUN" = "1" ]; then
-    printf '  %s[trocken]%s zufaelliges Passwort erzeugen, hermes webapp password --username %s --password-stdin\n' \
-      "$C_DIM" "$C_RESET" "$web_user"
+    printf '  %s[trocken]%s zufaelliges Passwort, hermes webapp password --username %s --password-stdin\n' "$C_DIM" "$C_RESET" "$web_user"
   else
-    if [ -f "$APP_DIR/.web_pw" ] && [ "$web_user" = "$(state_get app.web_user)" ]; then
+    if [ -f "$APP_DIR/.web_pw" ] && [ "$web_user" = "$(state_get app.web_user)" ] && [ "${APP_NEW_PW:-0}" != "1" ]; then
       web_pw="$(cat "$APP_DIR/.web_pw")"
-      skip "Passwort fuer $web_user gibt es schon"
     else
-      # 24 Zeichen, nur Buchstaben und Ziffern: gut abtippbar, trotzdem stark.
-      web_pw="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
-      printf '%s\n' "$web_pw" | as_hermes "hermes webapp password --username '$web_user' --password-stdin" \
-        || die "Hermes hat das Passwort nicht angenommen." "Spaeter: sudo -iu $HERMES_USER hermes webapp password"
-      umask 077; printf '%s' "$web_pw" > "$APP_DIR/.web_pw"; umask 022
-      state_set "app.web_user" "$web_user"
-      as_hermes "hermes gateway restart -y" >/dev/null 2>&1 || warn "Gateway-Neustart klappte nicht. Spaeter: sudo ./install.sh --hermes-setup"
-      ok "Anmeldung fuer die App: Benutzer $web_user, Passwort erzeugt"
+      app_set_password "$web_user" || die "Hermes hat das Passwort nicht angenommen." "Spaeter: sudo ./install.sh --app"
+      web_pw="$(cat "$APP_DIR/.web_pw")"; neu=1
     fi
+  fi
 
-    # Selbsttest: antwortet die Webapp lokal?
-    local t=0
-    until curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:$APP_PORT/" 2>/dev/null; do
-      t=$(( t + 5 )); [ "$t" -ge 60 ] && break; sleep 5
+  # --- 4. Webapp einschalten ---------------------------------------------------
+  # WICHTIG: Auf 127.0.0.1 laesst Hermes KEINE Passwort-Anmeldung zu (dann nur per
+  # Einmal-Link am Server). Deshalb binden wir an die Tunnel-Adresse $WG_SERVER_IP:
+  #   - Hermes verlangt dort Benutzer + Passwort (genau das, was die App will)
+  #   - Hermes bindet automatisch zusaetzlich 127.0.0.1:$APP_PORT, dort kommt die App
+  #     per SSH-Tunnel an ("Gateway host 127.0.0.1")
+  #   - aus dem Internet bleibt der Port zu: die Adresse gibt es nur im Tunnel,
+  #     und die Firewall laesst von aussen nichts rein
+  # ip_nonlocal_bind: Hermes darf die Adresse binden, auch wenn er beim Hochfahren
+  # schneller ist als der Tunnel.
+  write_file /etc/sysctl.d/99-hermes-shield.conf 644 <<'SYSCTL'
+# hermes-shield: Hermes-Webapp darf die Tunnel-Adresse binden, bevor wg0 oben ist
+net.ipv4.ip_nonlocal_bind = 1
+SYSCTL
+  run_soft sysctl -q -p /etc/sysctl.d/99-hermes-shield.conf
+  say "  Schalte die Hermes-Webapp ein. Beim ersten Mal wird sie gebaut, das dauert."
+  run as_hermes "hermes webapp --no-open --host $WG_SERVER_IP --port $APP_PORT </dev/null"
+  run_soft as_hermes "hermes gateway restart -y </dev/null"
+
+  if [ "$DRY_RUN" != "1" ]; then
+    # --- 5. Selbsttest: genau die Anmeldung, die die App macht -------------------
+    local code t=0
+    printf '  Teste die Anmeldung wie die App '
+    while :; do
+      code="$(app_login_test "$web_user" "$web_pw")"
+      case "$code" in 200|401|403|404) break ;; esac
+      t=$(( t + 5 )); [ "$t" -ge 90 ] && break
+      printf '.'; sleep 5
     done
-    if curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:$APP_PORT/" 2>/dev/null; then
-      ok "Hermes-Webapp antwortet auf 127.0.0.1:$APP_PORT"
-    else
-      warn "Webapp antwortet (noch) nicht auf $APP_PORT. Pruefen: sudo -iu $HERMES_USER hermes webapp --status"
-    fi
-    ss -Hltn "sport = :$APP_PORT" 2>/dev/null | grep -qvE '127\.0\.0\.1|\[::1\]' \
-      && warn "Achtung: Port $APP_PORT lauscht nicht nur lokal! Die Firewall blockt ihn trotzdem."
+    printf '\n'
+    case "$code" in
+      200) ok "Anmeldung klappt (Benutzer $web_user) – genau so wie in der App" ;;
+      401)
+        if [ "$neu" = "0" ]; then
+          warn "Altes Passwort passt nicht mehr. Ich setze ein neues."
+          app_set_password "$web_user" && web_pw="$(cat "$APP_DIR/.web_pw")"
+          run_soft as_hermes "hermes gateway restart -y </dev/null"; sleep 8
+          code="$(app_login_test "$web_user" "$web_pw")"
+          [ "$code" = "200" ] && ok "Anmeldung klappt mit dem neuen Passwort" \
+            || warn "Anmeldung klappt immer noch nicht (HTTP $code). Log: sudo -iu $HERMES_USER hermes gateway status"
+        else
+          warn "Hermes lehnt das frisch gesetzte Passwort ab (HTTP 401). Pruefen: sudo -iu $HERMES_USER hermes webapp --status"
+        fi ;;
+      403) warn "Hermes laesst keine Passwort-Anmeldung zu (HTTP 403). Webapp laeuft vermutlich noch nur auf 127.0.0.1." ;;
+      404) warn "Die Passwort-Anmeldung ist in Hermes nicht aktiv (HTTP 404). Gateway neu starten: sudo -iu $HERMES_USER hermes gateway restart" ;;
+      429) warn "Zu viele Fehlversuche (HTTP 429). In ein paar Minuten nochmal: sudo ./install.sh --app" ;;
+      *)   warn "Webapp antwortet nicht auf 127.0.0.1:$APP_PORT (HTTP ${code:-keine Antwort}). Pruefen: sudo -iu $HERMES_USER hermes webapp --status" ;;
+    esac
+    ss -Hltn "sport = :$APP_PORT" 2>/dev/null | grep -E '0\.0\.0\.0|\[::\]|\*:' >/dev/null \
+      && warn "Achtung: Port $APP_PORT lauscht auf ALLEN Adressen. Die Firewall blockt ihn, trotzdem bitte melden."
+    [ "$neu" = "1" ] && ok "Anmeldung fuer die App: Benutzer $web_user, Passwort neu erzeugt"
 
     app_export "$web_user" "$web_pw"
   fi
@@ -189,6 +221,24 @@ JSON
   qrencode -t ansiutf8 < "$APP_KEY" 2>/dev/null || warn "qrencode fehlt – Datei $APP_KEY manuell uebertragen"
   printf '\n  Spaeter nochmal anzeigen:  sudo %s/install.sh --app-info\n' "${SCRIPT_DIR:-/opt/hermes-shield}"
   log "APP export geschrieben ($APP_DIR)"
+}
+
+# Neues zufaelliges Passwort setzen und merken. 20 Zeichen, nur Buchstaben und
+# Ziffern ohne Verwechsler (0/O, 1/l/I): gut abtippbar, trotzdem stark.
+app_set_password() {
+  local user="$1" pw
+  pw="$(LC_ALL=C tr -dc 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789' </dev/urandom | head -c 20)"
+  printf '%s\n' "$pw" | as_hermes "hermes webapp password --username '$user' --password-stdin" >/dev/null 2>&1 || return 1
+  mkdir -p "$APP_DIR"; umask 077; printf '%s' "$pw" > "$APP_DIR/.web_pw"; umask 022
+  state_set "app.web_user" "$user"
+}
+
+# HTTP-Code der Passwort-Anmeldung, genau wie die App sie macht (durch 127.0.0.1).
+app_login_test() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 8 \
+    -H 'Content-Type: application/json' -H "Host: 127.0.0.1:$APP_PORT" \
+    --data "{\"provider\":\"basic\",\"username\":\"$1\",\"password\":\"$2\"}" \
+    "http://127.0.0.1:$APP_PORT/auth/password-login" 2>/dev/null
 }
 
 app_show() {

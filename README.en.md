@@ -65,7 +65,7 @@ In detail:
 |---|---|---|
 | UDP **51821** | ✅ open | WireGuard tunnel (your only way in) |
 | TCP 22 (SSH) | ❌ closed (after `--lockdown`) | only through the tunnel |
-| TCP 9120 (Hermes webapp) | ❌ always closed | listens on `127.0.0.1` only, the app reaches it through an SSH tunnel |
+| TCP 9120 (Hermes webapp) | ❌ always closed | only inside the WireGuard tunnel (`10.9.0.1`) and on `127.0.0.1`, always with a password. The app reaches it through an SSH tunnel |
 | everything else | ❌ closed | – |
 
 Hermes itself needs **no** open port: it reaches Telegram, Discord and the model providers from the inside out.
@@ -287,6 +287,8 @@ hermes-shield creates:
 
 > ⚠️ After lockdown: **turn the WireGuard tunnel ON first, then connect in the app.**
 
+**"Dashboard sign in failed"?** On `127.0.0.1` Hermes allows no password sign-in, only one-time links on the server. So hermes-shield binds the webapp to the tunnel address `10.9.0.1`: Hermes requires a password there and also listens on `127.0.0.1`, where the app arrives. The script tests the sign-in exactly like the app does. New password plus test: `sudo /opt/hermes-shield/install.sh --app-new-password`
+
 Show the data and QR codes again later:
 
 ```bash
@@ -329,6 +331,7 @@ With `--apply` you test SSH and the firewall yourself in a **second terminal** a
 | `--app` | create Hermes app access |
 | `--hermes-apt` | let Hermes install packages (`sudo hermes-apt`, no root) |
 | `--app-info` | show app data and key QR again |
+| `--app-new-password` | new password for the app sign-in, tested right away |
 | `--handy-qr` | show the phone's WireGuard QR again |
 | `--lockdown` | SSH only through the tunnel |
 | `--status` | state, Hermes version, gateway, next auto-update |

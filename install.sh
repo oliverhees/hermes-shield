@@ -38,6 +38,7 @@ usage() {
     sudo ./install.sh --status        Zustand, Hermes-Version, Timer
     sudo ./install.sh --update        Hermes jetzt sofort aktualisieren
     sudo ./install.sh --app-info      App-Daten und Schluessel-QR nochmal anzeigen
+    sudo ./install.sh --app-new-password  neues Passwort fuer die App-Anmeldung (testet es auch)
     sudo ./install.sh --handy-qr      WireGuard-QR fuers Handy nochmal anzeigen
     sudo ./install.sh --hermes-apt    Hermes Pakete installieren lassen (sudo hermes-apt, ohne root)
     sudo ./install.sh --confirm       Rueckfall-Timer entschaerfen ("ich komme noch rein")
@@ -61,6 +62,7 @@ while [ $# -gt 0 ]; do
     --app)          MODUS="app"; DRY_RUN=0 ;;
     --hermes-apt)   MODUS="hermes-apt"; DRY_RUN=0 ;;
     --app-info)     MODUS="app-info"; DRY_RUN=0 ;;
+    --app-new-password) MODUS="app"; DRY_RUN=0; APP_NEW_PW=1 ;;
     --handy-qr)     MODUS="handy-qr"; DRY_RUN=0 ;;
     --hermes-setup) MODUS="hermes-setup"; DRY_RUN=0 ;;
     --lockdown)     MODUS="lockdown"; DRY_RUN=0 ;;
@@ -79,7 +81,7 @@ done
 # Laeuft das Laptop-Script? Dann testet es riskante Schritte von aussen.
 LAPTOP_DRIVER=""
 [ "$MODUS" = "setup" ] && grep -q '^driver=laptop' "$LAPTOP_ENV" 2>/dev/null && LAPTOP_DRIVER=1
-export DRY_RUN FORCE ASSUME_YES MODUS HERMES_NO_BROWSER LAPTOP_DRIVER
+export DRY_RUN FORCE ASSUME_YES MODUS HERMES_NO_BROWSER LAPTOP_DRIVER APP_NEW_PW
 
 if [ "$(id -u)" = "0" ]; then
   mkdir -p "$STATE_DIR" "$BACKUP_DIR" 2>/dev/null || true
