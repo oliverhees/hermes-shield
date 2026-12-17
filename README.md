@@ -8,7 +8,9 @@
 
 # 🛡️ HERMES-SHIELD
 
-**Vom leeren (oder alten) VPS zum abgeschotteten Server für [Hermes Agent](https://github.com/NousResearch/hermes-agent): ein Befehl auf dem Laptop, ohne dass du dich aussperrst.**
+**hermes-shield sichert deinen Server ab und ist für die Verwendung mit der neuen Hermes-App gemacht.**
+
+Vom leeren (oder alten) VPS zum abgeschotteten Server für [Hermes Agent](https://github.com/NousResearch/hermes-agent), inklusive fertigem Zugang für die Hermes-App auf dem Handy. Ein Befehl auf dem Laptop, ohne dass du dich aussperrst.
 
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-v0.1.0%20ungetestet-orange.svg)](#-status)
@@ -19,6 +21,10 @@
 [Schnellstart](#-schnellstart) · [Schritt für Schritt](#-schritt-für-schritt-anleitung) · [Bestehenden Server neu aufsetzen](#-bestehenden-server-neu-aufsetzen) · [Hermes-App verbinden](#-hermes-app-verbinden) · [Befehle](#-alle-befehle) · [Ich bin ausgesperrt](NOTFALL.md)
 
 </div>
+
+> 📱 **Gemacht für die neue Hermes-App.** Am Ende hast du alles, was die App beim Verbinden abfragt: SSH-Host, Benutzer, **Schlüsseldatei**, Gateway-Host und -Port, Login. Fertig zum Eintragen oder per QR-Code aufs Handy. → [Hermes-App verbinden](#-hermes-app-verbinden)
+>
+> 🛡️ **Und der Server ist dabei dicht:** SSH nur mit Schlüssel, Firewall zu, kein offener Port außer dem WireGuard-Tunnel, Hermes ohne root.
 
 > ⚠️ **Inoffizielles Community-Tool.** hermes-shield ist nicht von Nous Research. Es installiert Hermes Agent mit dem **offiziellen** Installer von Nous Research und baut die Absicherung drumherum. „Hermes“ ist ein Name von Nous Research.
 
@@ -51,7 +57,12 @@ Hermes Agent ist ein KI-Agent, der auf deinem Server **Befehle ausführt**. Das 
 - 🚪 **Offene Ports sind offene Türen.** Bots probieren rund um die Uhr Passwörter durch.
 - 🔒 **Absichern geht schief, wenn die Reihenfolge nicht stimmt.** Machst du die Firewall zu, bevor der Schlüssel läuft, stehst du vor deinem eigenen Server.
 
-**hermes-shield erledigt alles in der richtigen Reihenfolge, mit Sicherheitsnetz:**
+**hermes-shield hat zwei Aufgaben:**
+
+1. 🛡️ **Den Server absichern.** Alles in der richtigen Reihenfolge, mit Sicherheitsnetz.
+2. 📱 **Ihn startklar für die neue Hermes-App machen.** Die App verbindet sich per SSH-Tunnel. hermes-shield legt dafür einen eigenen, eingeschränkten Zugang an und liefert dir alle Daten fertig.
+
+Im Einzelnen:
 
 | | |
 |---|---|

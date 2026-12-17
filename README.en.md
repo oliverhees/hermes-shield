@@ -8,7 +8,9 @@
 
 # 🛡️ HERMES-SHIELD
 
-**From an empty (or old) VPS to a locked-down server for [Hermes Agent](https://github.com/NousResearch/hermes-agent): one command on your laptop, without locking yourself out.**
+**hermes-shield secures your server and is built for use with the new Hermes app.**
+
+From an empty (or old) VPS to a locked-down server for [Hermes Agent](https://github.com/NousResearch/hermes-agent), including ready-made access for the Hermes app on your phone. One command on your laptop, without locking yourself out.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-v0.1.0%20untested-orange.svg)](#-status)
@@ -18,6 +20,10 @@
 [Quickstart](#-quickstart) · [Step by step](#-step-by-step-guide) · [Reuse an existing server](#-reuse-an-existing-server) · [Connect the Hermes app](#-connect-the-hermes-app) · [Commands](#-all-commands) · [I'm locked out](NOTFALL.md#-im-locked-out)
 
 </div>
+
+> 📱 **Built for the new Hermes app.** At the end you have everything the app asks for when connecting: SSH host, user, **key file**, gateway host and port, sign-in. Ready to type in or to transfer to your phone via QR code. → [Connect the Hermes app](#-connect-the-hermes-app)
+>
+> 🛡️ **And the server is locked down:** SSH keys only, firewall closed, no open port except the WireGuard tunnel, Hermes without root.
 
 > ⚠️ **Unofficial community tool.** hermes-shield is not made by Nous Research. It installs Hermes Agent with Nous Research's **official** installer and builds the hardening around it. "Hermes" is a Nous Research name.
 >
@@ -33,7 +39,12 @@ Hermes Agent is an AI agent that **runs commands** on your server. That's useful
 - 🚪 **Open ports are open doors.** Bots try passwords around the clock.
 - 🔒 **Hardening fails when the order is wrong.** Close the firewall before your key works and you're locked out of your own server.
 
-**hermes-shield does everything in the right order, with a safety net:**
+**hermes-shield has two jobs:**
+
+1. 🛡️ **Secure the server.** Everything in the right order, with a safety net.
+2. 📱 **Get it ready for the new Hermes app.** The app connects through an SSH tunnel. hermes-shield creates a dedicated, restricted login for it and hands you all the data.
+
+In detail:
 
 | | |
 |---|---|
