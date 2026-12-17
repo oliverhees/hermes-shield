@@ -335,11 +335,15 @@ else
 
   So geht es bei Hetzner (https://console.hetzner.cloud):
 
-   1. Server anklicken → Reiter "Rebuild" → Image "Ubuntu 24.04" → "Rebuild"
+   1. ZUERST deinen neuen Schluessel bei Hetzner hinterlegen:
+      Links "Security" → "SSH Keys" → "SSH-Key hinzufuegen" → Schluessel von oben einfuegen
+      (Den brauchen wir gleich fuer das Rescue-System, falls der Login nicht klappt.)
+   2. Server anklicken → Reiter "Rebuild" → Image "Ubuntu 24.04" → "Rebuild"
       Der Server und seine IP bleiben, nur die Platte wird neu gemacht.
-   2. Reiter "Firewalls": Eingehend erlauben  TCP 22  und  UDP $WG_PORT  (sonst nichts)
-   3. Kommst du mit deinem Schluessel nicht mehr rein? Kein Problem, das loesen wir gleich
-      ueber das Rescue-System. Du brauchst KEINEN neuen Server.
+   3. Reiter "Firewalls": Eingehend erlauben  TCP 22  und  UDP $WG_PORT  (sonst nichts)
+   4. Kommst du mit deinem Schluessel nicht rein? Kein Problem: Dann startest du gleich das
+      Rescue-System MIT diesem Schluessel, und ich trage ihn auf der Platte ein.
+      Du brauchst KEINEN neuen Server.
 
   Andere Anbieter (netcup, Contabo, …): Im Kundenpanel "Neuinstallation" bzw. "Reinstall"
   mit Ubuntu 24.04 waehlen. Das Root-Passwort aus der Mail brauchen wir gleich.
@@ -406,13 +410,19 @@ install_key_via_rescue() {
 
   $(printf '%s' "$C_BOLD")Schluessel ueber das Rescue-System eintragen$(printf '%s' "$C_RESET")
 
-  $(printf '%s' "$C_BOLD")Weg A (empfohlen, ohne Passwort):$(printf '%s' "$C_RESET")
-   1. Hetzner Console → links "Security" → "SSH Keys" → "SSH-Key hinzufuegen"
+  $(printf '%s' "$C_BOLD")Weg A (empfohlen, ohne Passwort) – in dieser Reihenfolge:$(printf '%s' "$C_RESET")
+
+   1. ZUERST den Schluessel bei Hetzner hinterlegen (falls noch nicht passiert):
+      Hetzner Console → links "Security" → "SSH Keys" → "SSH-Key hinzufuegen"
       Diesen Schluessel einfuegen (liegt schon in der Zwischenablage):
       $PUBKEY
-   2. Dein Server → Reiter "Rescue" → Betriebssystem linux64
-      → bei "SSH-Key" genau diesen Schluessel AUSWAEHLEN
+
+   2. DANN das Rescue-System MIT diesem Schluessel starten:
+      Dein Server → Reiter "Rescue" → Betriebssystem linux64
+      → bei "SSH-Key" genau diesen Schluessel ANHAKEN
       → "Rescue aktivieren & Neustart"   (NICHT "Root-Passwort zuruecksetzen")
+      War Rescue schon aktiv? Erst "Rescue deaktivieren", dann neu mit Schluessel aktivieren.
+
    3. Etwa 60 Sekunden warten, dann hier Enter
 
   $(printf '%s' "$C_BOLD")Weg B (mit Passwort):$(printf '%s' "$C_RESET")

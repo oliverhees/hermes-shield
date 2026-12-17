@@ -382,11 +382,12 @@ function Install-KeyViaRescue {
     try { Set-Clipboard -Value $PubKey } catch { }
     Write-Host ''
     Show-Say '  Schluessel ueber das Rescue-System eintragen'
-    Show-Say '  Weg A (empfohlen, ohne Passwort):'
-    Show-Say '   1. Hetzner Console -> links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen"'
+    Show-Say '  Weg A (empfohlen, ohne Passwort) - in dieser Reihenfolge:'
+    Show-Say '   1. ZUERST: Hetzner Console -> links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen"'
     Show-Say '      Diesen Schluessel einfuegen (liegt in der Zwischenablage):'
     Show-Say ('      ' + $PubKey)
-    Show-Say '   2. Server -> Reiter "Rescue" -> linux64 -> bei "SSH-Key" diesen Schluessel AUSWAEHLEN'
+    Show-Say '   2. DANN: Server -> Reiter "Rescue" -> linux64 -> bei "SSH-Key" diesen Schluessel ANHAKEN'
+    Show-Say '      War Rescue schon aktiv? Erst deaktivieren, dann mit Schluessel neu aktivieren.'
     Show-Say '      -> "Rescue aktivieren & Neustart"   (NICHT "Root-Passwort zuruecksetzen")'
     Show-Say '   3. Etwa 60 Sekunden warten, dann hier Enter'
     Show-Say '  Weg B: wie oben ohne SSH-Key, dann das angezeigte Rescue-Passwort (Rechtsklick fuegt ein).'
@@ -589,10 +590,12 @@ if ((Get-State 'ip') -ne '' -and (Test-SshLogin)) {
     if ((Get-State 'modus') -eq 'bestehend') {
         Write-Host '  ACHTUNG: Neu aufsetzen loescht ALLES auf dem Server.' -ForegroundColor Yellow
         Show-Say '  Hetzner (https://console.hetzner.cloud):'
-        Show-Say '   1. Server anklicken -> Reiter "Rebuild" -> Ubuntu 24.04 -> "Rebuild"'
+        Show-Say '   1. ZUERST links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen" -> Schluessel von oben einfuegen'
+        Show-Say '      (brauchen wir gleich fuer das Rescue-System, falls der Login nicht klappt)'
+        Show-Say '   2. Server anklicken -> Reiter "Rebuild" -> Ubuntu 24.04 -> "Rebuild"'
         Show-Say '      Server und IP bleiben, nur die Platte wird neu gemacht.'
-        Show-Say ('   2. Reiter "Firewalls": Eingehend nur TCP 22 und UDP ' + $WgPort)
-        Show-Say '   3. Schluessel passt nicht mehr? Loesen wir gleich ueber das Rescue-System.'
+        Show-Say ('   3. Reiter "Firewalls": Eingehend nur TCP 22 und UDP ' + $WgPort)
+        Show-Say '   4. Login klappt nicht? Dann Rescue MIT diesem Schluessel starten, ich trage ihn ein.'
         Show-Say '  Andere Anbieter: im Panel "Neuinstallation" mit Ubuntu 24.04, Root-Passwort bereithalten.'
     } else {
         Show-Say '  Egal ob netcup, Contabo, Hetzner oder ein anderer Anbieter:'
