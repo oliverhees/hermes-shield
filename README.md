@@ -1,0 +1,442 @@
+<div align="center">
+
+**🇩🇪 Deutsch** · [🇬🇧 English](README.en.md)
+
+**🚧 STATUS: v0.1.0 · Gebaut und geprüft (shellcheck, Trockenlauf), Live-Durchlauf auf echten Servern steht aus.**
+
+![hermes-shield – Dein Agent. Dein Server. Dein Schlüssel.](docs/assets/hermes-shield-release.jpg)
+
+# 🛡️ HERMES-SHIELD
+
+**Vom leeren (oder alten) VPS zum abgeschotteten Server für [Hermes Agent](https://github.com/NousResearch/hermes-agent): ein Befehl auf dem Laptop, ohne dass du dich aussperrst.**
+
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-v0.1.0%20ungetestet-orange.svg)](#-status)
+[![shellcheck](https://github.com/oliverhees/hermes-shield/actions/workflows/shellcheck.yml/badge.svg)](https://github.com/oliverhees/hermes-shield/actions/workflows/shellcheck.yml)
+[![Offene Ports](https://img.shields.io/badge/offene%20Ports-nur%20WireGuard-black.svg)](#-was-am-ende-offen-ist)
+[![Community](https://img.shields.io/badge/Community-AIIANER-black.svg)](https://aiianer.de)
+
+[Schnellstart](#-schnellstart) · [Schritt für Schritt](#-schritt-für-schritt-anleitung) · [Bestehenden Server neu aufsetzen](#-bestehenden-server-neu-aufsetzen) · [Hermes-App verbinden](#-hermes-app-verbinden) · [Befehle](#-alle-befehle) · [Ich bin ausgesperrt](NOTFALL.md)
+
+</div>
+
+> ⚠️ **Inoffizielles Community-Tool.** hermes-shield ist nicht von Nous Research. Es installiert Hermes Agent mit dem **offiziellen** Installer von Nous Research und baut die Absicherung drumherum. „Hermes“ ist ein Name von Nous Research.
+
+---
+
+## 📋 Inhalt
+
+- [Worum geht es?](#-worum-geht-es)
+- [Was am Ende offen ist](#-was-am-ende-offen-ist)
+- [Was du brauchst](#-was-du-brauchst)
+- [Schnellstart](#-schnellstart)
+- [Schritt-für-Schritt-Anleitung](#-schritt-für-schritt-anleitung)
+- [Bestehenden Server neu aufsetzen](#-bestehenden-server-neu-aufsetzen)
+- [Hermes-App verbinden](#-hermes-app-verbinden)
+- [Von Hand (ohne Laptop-Script)](#-von-hand-ohne-laptop-script)
+- [Alle Befehle](#-alle-befehle)
+- [Das Sicherheitsnetz](#-das-sicherheitsnetz)
+- [Die Phasen im Detail](#-die-phasen-im-detail)
+- [Welcher Anbieter?](#-welcher-anbieter)
+- [Häufige Fragen](#-häufige-fragen)
+- [Status](#-status) · [Mitmachen](#-mitmachen) · [Lizenz](#-lizenz)
+
+---
+
+## 🤔 Worum geht es?
+
+Hermes Agent ist ein KI-Agent, der auf deinem Server **Befehle ausführt**. Das ist praktisch und zugleich gefährlich:
+
+- 🐚 **Ein Agent hat eine Shell.** Läuft er als root, kann ein manipulierter Prompt den ganzen Server übernehmen.
+- 🚪 **Offene Ports sind offene Türen.** Bots probieren rund um die Uhr Passwörter durch.
+- 🔒 **Absichern geht schief, wenn die Reihenfolge nicht stimmt.** Machst du die Firewall zu, bevor der Schlüssel läuft, stehst du vor deinem eigenen Server.
+
+**hermes-shield erledigt alles in der richtigen Reihenfolge, mit Sicherheitsnetz:**
+
+| | |
+|---|---|
+| 🔑 | SSH nur noch mit Schlüssel, kein Passwort-Login |
+| 🧱 | Firewall: eingehend **nichts** außer dem WireGuard-Tunnel |
+| 🌐 | Eigener WireGuard-Tunnel für Laptop und Handy (kein Drittanbieter, kein Konto) |
+| 👤 | Hermes läuft als eigener Benutzer **ohne** root und ohne sudo |
+| 🔄 | Hermes aktualisiert sich jede Nacht selbst (offizieller stable-Kanal) |
+| 📱 | Fertige **Schlüsseldatei + Zugangsdaten für die Hermes-App** |
+| ♻️ | Alte Server weiterverwenden: **komplett neu aufsetzen** statt kündigen |
+| ⏱️ | Vor jedem riskanten Schritt ein **Rückfall-Timer**: Kommst du nicht mehr rein, wird nach 10 Minuten alles zurückgerollt |
+
+```mermaid
+flowchart LR
+    subgraph vorher["😱 Ohne Schutz"]
+        B1["🤖 Bots"] -->|"Port 22: Passwort raten"| S1["Server<br/>Hermes als root"]
+    end
+    subgraph nachher["🛡️ Mit hermes-shield"]
+        B2["🤖 Bots"] -.->|"alles zu"| X(("❌"))
+        DU["💻📱 Du + WireGuard"] ==>|"verschlüsselt"| S2["Server"]
+        S2 -->|"nur von innen nach außen"| M["Telegram / Discord<br/>LLM-APIs"]
+        S2 --- H["Hermes<br/>(ohne root)"]
+    end
+    style S1 fill:#c62828,color:#fff
+    style S2 fill:#2e7d32,color:#fff
+```
+
+---
+
+## 🚪 Was am Ende offen ist
+
+| Port | Von außen | Wofür |
+|---|---|---|
+| UDP **51821** | ✅ offen | WireGuard-Tunnel (dein einziger Eingang) |
+| TCP 22 (SSH) | ❌ zu (nach `--lockdown`) | nur noch durch den Tunnel |
+| TCP 9120 (Hermes-Webapp) | ❌ immer zu | lauscht nur auf `127.0.0.1`, die App kommt per SSH-Tunnel dran |
+| alles andere | ❌ zu | – |
+
+Hermes selbst braucht **keinen** offenen Port: Telegram, Discord und die KI-Anbieter erreicht er von innen nach außen.
+
+> 💡 Port 51821 statt 51820 und Netz `10.9.0.x` statt `10.8.0.x`: So läuft hermes-shield **neben** einem coolify-shield-Tunnel auf demselben Laptop.
+
+---
+
+## 🧰 Was du brauchst
+
+- 💻 **Laptop** mit Mac, Linux oder Windows 10/11
+- 🖥️ **Einen VPS** mit Ubuntu 24.04 (oder Debian 12/13), mindestens **2 GB RAM** für Cloud-Modelle
+  - neu bestellt **oder** ein bestehender, den du neu aufsetzt
+- 📱 Für die App: **WireGuard-App** und **Hermes-App** auf dem Handy
+- 🔑 Einen API-Key oder Login für dein Modell (z. B. Nous Portal, OpenRouter, Anthropic)
+- ⏱️ Etwa **30 Minuten**
+
+---
+
+## 🚀 Schnellstart
+
+**Mac / Linux** (Terminal öffnen):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oliverhees/hermes-shield/main/start.sh -o start.sh && bash start.sh
+```
+
+**Windows** (PowerShell öffnen):
+
+```powershell
+irm https://raw.githubusercontent.com/oliverhees/hermes-shield/main/start.ps1 -OutFile start.ps1; .\start.ps1
+```
+
+> Blockiert Windows das Script? Einmal `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, dann nochmal.
+
+Das Script führt dich durch alles. **Enter ist fast immer die richtige Antwort.** Brichst du ab, startest du einfach neu: Es macht da weiter, wo es war.
+
+---
+
+## 🧭 Schritt-für-Schritt-Anleitung
+
+### Schritt 1 · Schlüssel anlegen *(Laptop, automatisch)*
+
+- Du gibst dem Server einen kurzen Namen, z. B. `hermes`.
+- Das Script legt einen SSH-Schlüssel unter `~/.ssh/hermes-shield/` an.
+- In `~/.ssh/config` steht danach ein Eintrag: Ab jetzt reicht `ssh hermes`.
+- Der **öffentliche** Schlüssel landet in deiner Zwischenablage.
+
+### Schritt 2 · Server *(du klickst, das Script sagt wo)*
+
+Du wählst:
+
+- **1 · Neuer Server:** bei einem Anbieter deiner Wahl bestellen
+  - Image: **Ubuntu 24.04**
+  - SSH-Key: falls es ein Feld gibt, den Schlüssel aus der Zwischenablage einfügen
+  - Anbieter-Firewall (falls vorhanden, z. B. Hetzner): eingehend **TCP 22** und **UDP 51821**
+- **2 · Bestehenden Server neu aufsetzen** → [eigener Abschnitt](#-bestehenden-server-neu-aufsetzen)
+
+Dann gibst du die **IPv4-Adresse** ein.
+
+### Schritt 3 · Erster Login *(automatisch, notfalls einmal Passwort)*
+
+- Klappt der Schlüssel sofort, geht es direkt weiter.
+- Kennt der Server den Schlüssel noch nicht, hast du zwei Wege:
+  - **Weg 1 · Root-Passwort** (Mail vom Anbieter, z. B. netcup/Contabo): Das Script trägt den Schlüssel damit ein.
+  - **Weg 2 · Hetzner-Rescue:** wenn sich der Schlüssel in der Konsole nicht ändern lässt (siehe unten).
+
+### Schritt 4 · Einrichtung auf dem Server *(Server redet mit dir)*
+
+Das Script lädt den Server-Teil nach `/opt/hermes-shield` und startet ihn. Nach jeder Phase siehst du:
+
+```
+✓ Erledigt:      …
+▶ Als Naechstes: …
+⏸ Du musst jetzt: …   (nur wenn du etwas tun musst)
+```
+
+Der Reihe nach passiert:
+
+1. Updates, automatische Sicherheitsupdates, fail2ban, Swap
+2. **Dein Benutzer** mit sudo (Name fragt das Script, Standard `admin`)
+3. Benutzer **`hermes`** ohne Admin-Rechte
+4. **WireGuard-Tunnel**: Am Bildschirm erscheint ein QR-Code fürs Handy (WireGuard-App → Plus → „Aus QR-Code erstellen“)
+5. **SSH nur noch per Schlüssel** ⏱️ Rückfall-Timer, das Laptop-Script testet von außen und bestätigt
+6. **Firewall** ⏱️ Rückfall-Timer, Test von außen
+
+### Schritt 5 · Tunnel auf dem Laptop *(fast automatisch)*
+
+- **Mac:** Die WireGuard-App öffnet sich. „Tunnel aus Datei importieren“ → die angezeigte Datei → „Aktivieren“
+- **Windows:** WireGuard wird per winget installiert, der Tunnel per Admin-Abfrage eingerichtet
+- **Linux:** automatisch über NetworkManager oder `wg-quick`
+
+Das Script testet `ssh` durch den Tunnel. Klappt es, läuft **ab jetzt alles durch den Tunnel**.
+
+### Schritt 6 · Hermes *(du beantwortest ein paar Fragen)*
+
+1. **Installation**: offizieller Installer, neueste stabile Version, als Benutzer `hermes`
+2. **Auto-Update**: Ein Timer läuft jede Nacht gegen 04:15
+3. **`hermes setup`**: Modell wählen (Tipp: `--portal` = ein Login bei Nous für alles)
+4. **`hermes gateway setup`**: Telegram, Discord & Co. verbinden
+5. Hermes läuft dauerhaft im Hintergrund, auch nach einem Neustart
+
+### Schritt 7 · App-Zugang + Lockdown
+
+1. **App-Zugang** → [Hermes-App verbinden](#-hermes-app-verbinden)
+2. **Lockdown** ⏱️ Port 22 wird aus dem Internet geschlossen. Das Laptop-Script prüft, dass SSH durch den Tunnel geht und Port 22 von außen zu ist
+
+### Schritt 8 · Fertig
+
+- Alle App-Daten liegen auf deinem Laptop in **`~/hermes-shield-app-<name>/`**
+- Auf Wunsch zeigt das Script die **QR-Codes** fürs Handy (Tunnel + Schlüssel)
+
+> 🔐 Der Ordner `hermes-shield-app-<name>` ist dein **Generalschlüssel**. Nach dem Eintragen löschen oder in den Passwortmanager legen.
+
+---
+
+## ♻️ Bestehenden Server neu aufsetzen
+
+**Warum?** Wer einen alten Server kündigt, bekommt ihn nicht zurück. Bei Hetzner gibt es manche günstigen Tarife für neue Server gar nicht mehr. Also behältst du den alten Server und setzt ihn komplett neu auf.
+
+> ⚠️ **Neu aufsetzen löscht ALLES auf dem Server.** Wichtige Daten vorher sichern.
+
+### Hetzner
+
+1. Laptop-Script starten → bei Schritt 2 **„2 · Bestehenden Server neu aufsetzen“**
+2. [Hetzner Console](https://console.hetzner.cloud) → Server → Reiter **Rebuild** → **Ubuntu 24.04** → Rebuild
+   - Server und IP bleiben, nur die Platte wird neu gemacht
+3. Reiter **Firewalls**: eingehend nur **TCP 22** und **UDP 51821**
+4. IP im Script eingeben
+
+**Das SSH-Key-Problem:** Bei Hetzner kannst du einem bestehenden Server keinen neuen SSH-Key geben. Ein Rebuild übernimmt die alten Keys. Hast du den alten Schlüssel nicht mehr, hilft das Rescue-System:
+
+1. Das Script meldet beim Login „kennt deinen Schlüssel nicht“ → **Weg 2** wählen
+2. Hetzner Console → Server → Reiter **Rescue** → **Rescue aktivieren & Neustart** (linux64)
+3. Das angezeigte **Root-Passwort** kopieren (gilt nur fürs Rescue-System)
+4. Im Script Enter drücken und das Passwort eingeben
+
+Das Script:
+- loggt sich ins Rescue-System ein
+- findet die Systempartition, hängt sie ein
+- trägt deinen neuen Schlüssel in `/root/.ssh/authorized_keys` ein
+- startet den Server **normal** neu (Rescue gilt nur für einen Start)
+
+Danach geht es ganz normal weiter. **Kein neuer Server, kein Tarifwechsel.**
+
+### netcup, Contabo & Co.
+
+1. Im Kundenpanel **Neuinstallation / Reinstall** mit **Ubuntu 24.04**
+2. Das neue Root-Passwort kommt per Mail oder steht im Panel
+3. Im Script **Weg 1 · Root-Passwort** wählen
+
+---
+
+## 📱 Hermes-App verbinden
+
+Die Hermes-App verbindet sich so:
+
+```
+Handy ──WireGuard──▶ Server ──SSH-Tunnel──▶ 127.0.0.1:9120 (Hermes-Webapp)
+```
+
+hermes-shield legt dafür an:
+
+- 👤 SSH-Benutzer **`hermesapp`**, der **nur** den Tunnel zu `127.0.0.1:9120` öffnen darf (keine Shell, kein Terminal, keine anderen Ziele)
+- 🔑 eine eigene **Schlüsseldatei** `hermes-app-key` (ed25519, OpenSSH-Format)
+- 🔒 Benutzername + zufälliges Passwort für die Hermes-Webapp
+
+### Die Felder in der App
+
+| Feld in der App | Wert |
+|---|---|
+| SSH host | `10.9.0.1` (nach Lockdown) · vorher die öffentliche IP |
+| SSH port | `22` |
+| SSH username | `hermesapp` |
+| SSH authentication | **Private key** → Import oder Paste |
+| Gateway host | `127.0.0.1` |
+| Gateway port | `9120` |
+| Name | frei, z. B. `Hermes` |
+| Sign In → Method | **Password** |
+| Username / Password | stehen in `verbindung.txt` |
+
+### So kommt die Schlüsseldatei aufs Handy
+
+- **Weg A · QR-Code (am einfachsten):** Das Script zeigt den Schlüssel als QR-Code. Mit der Handy-Kamera scannen → Text kopieren → in der App **Paste**
+- **Weg B · Datei:** `hermes-app-key` per Kabel, AirDrop oder Nearby Share aufs Handy → in der App **Import a private key**
+
+> ⚠️ Nach dem Lockdown gilt: **Erst WireGuard-Tunnel AN, dann in der App verbinden.**
+
+Daten und QR später nochmal anzeigen:
+
+```bash
+ssh hermes sudo /opt/hermes-shield/install.sh --app-info    # App-Daten + Schlüssel-QR
+ssh hermes sudo /opt/hermes-shield/install.sh --handy-qr    # WireGuard-QR fürs Handy
+```
+
+---
+
+## 🔧 Von Hand (ohne Laptop-Script)
+
+Für Leute, die schon per SSH auf ihrem Server sind:
+
+```bash
+sudo mkdir -p /opt/hermes-shield
+curl -fsSL https://github.com/oliverhees/hermes-shield/archive/refs/heads/main.tar.gz \
+  | sudo tar xz -C /opt/hermes-shield --strip-components=1
+cd /opt/hermes-shield
+
+sudo ./install.sh                  # 1. Trockenlauf: zeigt nur, was passieren würde
+sudo ./install.sh --apply          # 2. Tunnel, SSH, Firewall, Hermes
+sudo ./install.sh --hermes-setup   # 3. Modell + Messenger
+sudo ./install.sh --app            # 4. Zugang für die Hermes-App
+#    Laptop-Tunnel aktivieren, dann:  ssh root@10.9.0.1
+sudo ./install.sh --lockdown       # 5. SSH nur noch durch den Tunnel
+```
+
+Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Terminal** und bestätigst mit „ja“. Sagst du „nein“, wird sofort zurückgerollt.
+
+---
+
+## 📖 Alle Befehle
+
+| Befehl | Was er tut |
+|---|---|
+| `sudo ./install.sh` | Trockenlauf (Standard): zeigt nur an |
+| `--setup` | Geführter Weg, wird vom Laptop-Script gestartet |
+| `--apply` | Alles einrichten (von Hand) |
+| `--hermes-setup` | Hermes einrichten: Modell, Messenger, Hintergrunddienst |
+| `--app` | Zugang für die Hermes-App anlegen |
+| `--app-info` | App-Daten und Schlüssel-QR nochmal anzeigen |
+| `--handy-qr` | WireGuard-QR fürs Handy nochmal anzeigen |
+| `--lockdown` | SSH nur noch durch den Tunnel |
+| `--status` | Zustand, Hermes-Version, Gateway, nächstes Auto-Update |
+| `--update` | Hermes sofort aktualisieren |
+| `--confirm` | Rückfall-Timer entschärfen („ich komme noch rein“) |
+| `--undo` | SSH, Firewall und Lockdown zurückrollen |
+| `--no-browser` | Hermes ohne Browser-Tools (spart Platz und RAM) |
+| `--yes` | keine Rückfragen |
+| `--force` | Preflight-Warnungen übergehen |
+
+---
+
+## 🪂 Das Sicherheitsnetz
+
+1. **Trockenlauf als Standard.** Ohne `--apply` / `--setup` wird nichts geändert.
+2. **Rückfall-Timer.** Vor SSH, Firewall und Lockdown wird per `systemd-run` ein Timer scharf gemacht. Kommt keine Bestätigung, rollt er nach **10 Minuten** zurück.
+3. **Test von außen.** Im geführten Weg prüft das Laptop-Script:
+   - SSH: Schlüssel geht ✅, ohne Schlüssel geht ❌
+   - Firewall: SSH geht ✅, Port 9120 von außen zu ✅
+   - Lockdown: SSH durch den Tunnel ✅, Port 22 von außen zu ✅
+4. **Preflight.** Root, System, systemd, Watchdog, SSH-Sitzung, Schlüssel, RAM, Platz und Internet werden geprüft, bevor sich irgendetwas ändert.
+5. **Lockdown nur durch den Tunnel.** `--lockdown` verweigert den Dienst, wenn du nicht selbst durch den Tunnel verbunden bist.
+6. **Backups + `--undo`.** Jede angefasste Datei liegt mit Zeitstempel unter `/var/backups/hermes-shield/`.
+7. **Idempotent.** Mehrfach ausführen ist sicher. Erledigtes wird übersprungen.
+8. **Log.** Jeder Schritt steht in `/var/log/hermes-shield.log`.
+
+---
+
+## 🧩 Die Phasen im Detail
+
+| Phase | Datei | Was | Timer |
+|---|---|---|---|
+| 0 | `lib/00-preflight.sh` | Prüfen, nichts ändern | – |
+| 1 | `lib/10-system.sh` | Updates, Auto-Sicherheitsupdates, fail2ban, Swap, Zeit | – |
+| 2 | `lib/15-adminuser.sh` | Dein Benutzer mit sudo, Schlüssel übernommen | – |
+| 3 | `lib/20-hermesuser.sh` | Benutzer `hermes` ohne sudo, linger | – |
+| 4 | `lib/30-wireguard.sh` | WireGuard-Server + Laptop- und Handy-Config | – |
+| 5 | `lib/40-ssh.sh` | Nur Schlüssel, kein Passwort | ⏱️ |
+| 6 | `lib/50-firewall.sh` | ufw: nur SSH + Tunnel | ⏱️ |
+| 7 | `lib/60-hermes.sh` | Hermes (offizieller Installer) + nächtliches Update | – |
+| 8 | `lib/70-app.sh` | App-Benutzer, Schlüssel, Webapp-Login, Export | – |
+| 9 | `lib/50-firewall.sh` | Lockdown: SSH nur noch durch den Tunnel | ⏱️ |
+
+**Dateien auf dem Server:**
+
+| Pfad | Inhalt |
+|---|---|
+| `/var/lib/hermes-shield/` | Zustand (was ist erledigt) |
+| `/var/lib/hermes-shield/wireguard/` | `laptop.conf`, `handy.conf` |
+| `/var/lib/hermes-shield/app/` | `hermes-app-key`, `verbindung.txt`, `verbindung.json` |
+| `/var/log/hermes-shield.log` | Protokoll |
+| `/home/hermes/.hermes/` | Hermes-Daten und -Konfiguration |
+
+---
+
+## 🏢 Welcher Anbieter?
+
+hermes-shield läuft bei jedem Anbieter mit Ubuntu 24.04 oder Debian 12/13.
+
+| Anbieter | Gut zu wissen |
+|---|---|
+| **Hetzner** | Top-Leistung, Cloud-Firewall in der Konsole. 2026 mehrfach teurer geworden, kleine Tarife oft ausverkauft → **alte Server neu aufsetzen** statt kündigen |
+| **netcup** | Fester Monatspreis, deutsches Rechenzentrum. Keine Cloud-Firewall, die ufw auf dem Server reicht |
+| **Contabo** | Viel RAM fürs Geld, gut für größere Setups. Festplatte und CPU schwanken mehr |
+| **Mini-PC zu Hause** | Geht auch: Hermes braucht keine offenen Ports. Nur UDP 51821 im Router weiterleiten, wenn du von unterwegs rein willst |
+
+---
+
+## ❓ Häufige Fragen
+
+<details>
+<summary><b>Warum WireGuard und nicht Tailscale?</b></summary>
+
+Kein Drittanbieter, kein Konto, kein Auftragsverarbeitungsvertrag. Der Tunnel läuft komplett auf deinem Server.
+</details>
+
+<details>
+<summary><b>Brauche ich den Lockdown?</b></summary>
+
+Empfohlen. Ohne Lockdown ist SSH weiter aus dem Internet erreichbar (nur mit Schlüssel, mit fail2ban). Mit Lockdown sieht ein Angreifer gar keinen SSH-Port mehr.
+</details>
+
+<details>
+<summary><b>Was macht das Auto-Update genau?</b></summary>
+
+Ein systemd-Timer (`hermes-shield-update.timer`) ruft jede Nacht `hermes update` als Benutzer `hermes` auf. Das folgt dem **stable**-Kanal von Nous Research, also nur fertigen Releases. Ein laufendes Gateway startet Hermes dabei selbst neu. Log: `journalctl -u hermes-shield-update`.
+</details>
+
+<details>
+<summary><b>Kann Hermes trotzdem Programme installieren?</b></summary>
+
+In seinem eigenen Bereich ja (Python-Pakete, Tools unter `/home/hermes`). Systemweit nicht, er hat kein sudo. Genau das ist der Schutz.
+</details>
+
+<details>
+<summary><b>Läuft das neben coolify-shield?</b></summary>
+
+Ja, auf demselben Laptop. Eigenes Tunnel-Netz (`10.9.0.x`), eigener Port (51821), eigener Schlüsselordner. Auf **demselben Server** wie Coolify ist das nicht gedacht: Hermes gehört auf einen eigenen, kleinen Server.
+</details>
+
+<details>
+<summary><b>Ich habe einen neuen Laptop / den Schlüssel verloren.</b></summary>
+
+Siehe [NOTFALL.md](NOTFALL.md), Abschnitt 4: über das Rescue-System einen neuen Schlüssel eintragen, ohne den Server zu löschen.
+</details>
+
+---
+
+## 🚧 Status
+
+**v0.1.0:** Alle Phasen sind gebaut, shellcheck ist grün, der Trockenlauf ist geprüft. Ein Live-Durchlauf auf echten Servern (Hetzner, netcup, Contabo) steht noch aus. **Bitte zuerst auf einem Test-Server ausprobieren.** Rückmeldungen gern als Issue.
+
+## 🤝 Mitmachen
+
+Siehe [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte **nicht** als Issue, sondern nach [SECURITY.md](SECURITY.md).
+
+## 📄 Lizenz
+
+[MIT](LICENSE). Hermes Agent selbst steht unter der MIT-Lizenz von Nous Research.
+
+## ™️ Marken
+
+„Hermes“ und „Hermes Agent“ sind Namen von Nous Research. Hetzner, netcup, Contabo und WireGuard sind Marken ihrer jeweiligen Inhaber. hermes-shield steht mit keinem davon in Verbindung.
