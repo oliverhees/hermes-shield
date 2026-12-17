@@ -40,8 +40,14 @@ CONF
 
   # --- Uhrzeit ----------------------------------------------------------------
   run_soft timedatectl set-timezone Europe/Berlin
-  run_soft systemctl enable --now systemd-timesyncd
-  ok "Zeitzone Europe/Berlin, Uhr stellt sich selbst"
+  # Ubuntu 26.04 nutzt chrony statt systemd-timesyncd. Den nehmen, der da ist.
+  if systemctl list-unit-files chrony.service >/dev/null 2>&1 && systemctl cat chrony.service >/dev/null 2>&1; then
+    run_soft systemctl enable --now chrony && ok "Zeitzone Europe/Berlin, Uhr stellt sich selbst (chrony)"
+  elif systemctl cat systemd-timesyncd.service >/dev/null 2>&1; then
+    run_soft systemctl enable --now systemd-timesyncd && ok "Zeitzone Europe/Berlin, Uhr stellt sich selbst (timesyncd)"
+  else
+    pkg_install chrony && run_soft systemctl enable --now chrony && ok "Zeitzone Europe/Berlin, Uhr stellt sich selbst (chrony)"
+  fi
 
   # --- Swap: kleine VPS ohne Swap kippen beim Installieren um ---------------
   if swapon --show 2>/dev/null | grep -q . ; then
