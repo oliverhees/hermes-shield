@@ -409,23 +409,31 @@ echo SCHLUESSEL_OK
 (sleep 2; reboot) >/dev/null 2>&1 &
 
 "@
-    # Weg A: mit Schluessel, bis zu 2 Minuten (Rescue braucht nach dem Neustart etwas)
-    $aus = ''
-    $t = 0
-    Write-Host '  Versuche das Rescue-System mit deinem Schluessel ' -NoNewline
-    while ($t -lt 120) {
-        $roh = ($skript -replace "`r", '') | & ssh.exe -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR `
-            -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -i $Key ('root@' + (Get-State 'ip')) 'bash -s' 2>&1
-        $aus = ((@($roh) | ForEach-Object { [string]$_ }) -join "`n")
-        if ($aus -match 'SCHLUESSEL_OK|KEINE_ROOTPARTITION|KEIN_LINUX') { break }
-        if ($aus -match 'Permission denied' -and $t -ge 20) { break }
-        Write-Host '.' -NoNewline
+    # Erst warten, bis wirklich das Rescue-System laeuft (SSH-Banner: Rescue = Debian,
+    # installiertes System = Ubuntu). Solange Ubuntu antwortet, sagt ein Fehlschlag nichts.
+    $t = 0; $rescue = $false; $banner = ''
+    Write-Host '  Warte auf das Rescue-System ' -NoNewline
+    while ($t -lt 240) {
+        $ks = Invoke-Quiet 'ssh-keyscan.exe' @('-T', '6', '-p', '22', (Get-State 'ip'))
+        $banner = ((@($ks.Err) + @($ks.Out)) -join "`n")
+        if ($banner -match 'SSH-2\.0-\S*') {
+            if ($banner -match 'Ubuntu') { Write-Host 'u' -NoNewline } else { $rescue = $true; break }
+        } else { Write-Host '.' -NoNewline }
         Start-Sleep -Seconds 10
         $t = $t + 10
     }
     Write-Host ''
+    if (-not $rescue) {
+        Show-Warn 'Nach 4 Minuten antwortet immer noch das normale Ubuntu, nicht das Rescue-System.'
+        Show-Say  '  Rescue ist nicht aktiv oder der Server wurde nicht neu gestartet. Hetzner: Reiter Rescue / Power -> Neustart.'
+        return
+    }
+    Show-Ok 'Rescue-System antwortet'
+    $roh = ($skript -replace "`r", '') | & ssh.exe -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR `
+        -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -i $Key ('root@' + (Get-State 'ip')) 'bash -s' 2>&1
+    $aus = ((@($roh) | ForEach-Object { [string]$_ }) -join "`n")
     if ($aus -notmatch 'SCHLUESSEL_OK|KEINE_ROOTPARTITION|KEIN_LINUX') {
-        Show-Say '  Mit Schluessel ging es nicht. Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar).'
+        Show-Say '  Das Rescue-System nimmt deinen Schluessel nicht. Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar).'
         $aus = Invoke-WithPassword -Skript $skript -FremderHostKey
     }
     if ($aus -match 'SCHLUESSEL_OK') {

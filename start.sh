@@ -429,6 +429,12 @@ install_key_with_password() {
 
 # Hetzner-Rescue: Schluessel direkt auf die Platte schreiben. Fuer Server, bei
 # denen man den Schluessel nicht mehr aendern kann (Rebuild behaelt die alten Keys).
+# Erste Zeile, die der SSH-Server schickt, z. B. "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13"
+# ssh-keyscan schreibt das Banner als Kommentar auf stderr und hat ein Timeout.
+ssh_banner() {
+  ssh-keyscan -T 6 -p 22 "$1" 2>&1 >/dev/null | grep -o 'SSH-2\.0-.*' | head -n1
+}
+
 install_key_via_rescue() {
   cat <<RESCUE
 
@@ -480,23 +486,38 @@ SKRIPT
 )"
   local aus="" t=0 ropts
   ropts=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
-  # Weg A: mit deinem Schluessel (falls beim Rescue ausgewaehlt). Bis zu 2 Minuten,
-  # denn das Rescue-System braucht nach dem Neustart etwas.
-  printf '  Versuche das Rescue-System mit deinem Schluessel '
-  while [ "$t" -lt 120 ]; do
-    aus="$(printf '%s\n' "$skript" | ssh "${ropts[@]}" -o BatchMode=yes -o IdentitiesOnly=yes \
-          -i "$KEY" "root@$(state_get ip)" 'bash -s' 2>&1)"
-    case "$aus" in *SCHLUESSEL_OK*|*KEINE_ROOTPARTITION*|*KEIN_LINUX*) break ;; esac
-    # Rescue laeuft schon, nimmt den Schluessel aber nicht: gleich zum Passwort.
-    case "$aus" in *"Permission denied"*) [ "$t" -ge 20 ] && break ;; esac
-    printf '.'; sleep 10; t=$(( t + 10 ))
+  # Erst abwarten, bis wirklich das Rescue-System laeuft. Erkennbar am SSH-Banner:
+  # Hetzners Rescue ist Debian, dein installiertes System Ubuntu. Solange noch
+  # Ubuntu antwortet, lehnt es den Schluessel ab, das sagt also noch nichts.
+  local banner="" rescue=0
+  printf '  Warte auf das Rescue-System '
+  while [ "$t" -lt 240 ]; do
+    banner="$(ssh_banner "$(state_get ip)")"
+    case "$banner" in
+      *Ubuntu*) printf 'u' ;;                       # noch das normale System
+      *SSH-*)   rescue=1; break ;;                  # anderes System = Rescue
+      *)        printf '.' ;;                       # startet gerade neu
+    esac
+    sleep 10; t=$(( t + 10 ))
   done
   printf '\n'
+  if [ "$rescue" -eq 0 ]; then
+    warn "Nach 4 Minuten antwortet immer noch das normale Ubuntu, nicht das Rescue-System."
+    say  "  Das heisst: Rescue ist nicht aktiv oder der Server wurde nicht neu gestartet."
+    say  "  In der Hetzner Console pruefen: Reiter Rescue zeigt \"aktiv\"? Sonst Reiter Power → Neustart."
+    return 0
+  fi
+  ok "Rescue-System antwortet ($(printf '%s' "$banner" | tr -d '\r' | cut -c1-40))"
+
+  # Weg A: mit deinem Schluessel (falls beim Rescue angehakt)
+  aus="$(printf '%s\n' "$skript" | ssh "${ropts[@]}" -o BatchMode=yes -o IdentitiesOnly=yes \
+        -i "$KEY" "root@$(state_get ip)" 'bash -s' 2>&1)"
   # Weg B: Passwort
   case "$aus" in
     *SCHLUESSEL_OK*|*KEINE_ROOTPARTITION*|*KEIN_LINUX*) ;;
     *)
-      say "  Mit Schluessel ging es nicht. Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar)."
+      say "  Das Rescue-System nimmt deinen Schluessel nicht (beim Rescue nicht angehakt, oder bei Hetzner"
+      say "  ist er beim Einfuegen kaputtgegangen). Jetzt mit dem Rescue-Passwort (Eingabe bleibt unsichtbar)."
       aus="$(printf '%s\n' "$skript" | ssh "${ropts[@]}" -o PubkeyAuthentication=no \
             -o PreferredAuthentications=password,keyboard-interactive \
             "root@$(state_get ip)" 'bash -s' 2>&1)" ;;
