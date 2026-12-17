@@ -17,7 +17,7 @@ phase_preflight() {
     0) [ "$FORCE" = "1" ] \
          && warn "System: $OS_NAME – unbekannt, weiter wegen --force" \
          || die "Dieses System kennt das Script nicht: $OS_NAME" \
-                "Ubuntu 24.04 oder Debian 12/13 nehmen. Oder mit --force trotzdem starten." ;;
+                "Ubuntu 26.04 LTS (oder 24.04 / Debian 12/13) nehmen. Oder mit --force trotzdem starten." ;;
   esac
   [ "$OS_FAMILY" = "debian" ] || warn "Getestet ist nur Debian/Ubuntu. Firewall-Teil braucht ufw."
 

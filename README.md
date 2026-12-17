@@ -110,7 +110,7 @@ Hermes selbst braucht **keinen** offenen Port: Telegram, Discord und die KI-Anbi
 ## 🧰 Was du brauchst
 
 - 💻 **Laptop** mit Mac, Linux oder Windows 10/11
-- 🖥️ **Einen VPS** mit Ubuntu 24.04 (oder Debian 12/13), mindestens **2 GB RAM** für Cloud-Modelle
+- 🖥️ **Einen VPS** mit Ubuntu 26.04 LTS (empfohlen, oder 24.04 / Debian 12/13), mindestens **2 GB RAM** für Cloud-Modelle
   - neu bestellt **oder** ein bestehender, den du neu aufsetzt
 - 📱 Für die App: **WireGuard-App** und **Hermes-App** auf dem Handy
 - 🔑 Einen API-Key oder Login für dein Modell (z. B. Nous Portal, OpenRouter, Anthropic)
@@ -152,7 +152,7 @@ Das Script führt dich durch alles. **Enter ist fast immer die richtige Antwort.
 Du wählst:
 
 - **1 · Neuer Server:** bei einem Anbieter deiner Wahl bestellen
-  - Image: **Ubuntu 24.04**
+  - Image: **Ubuntu 26.04**
   - SSH-Key: falls es ein Feld gibt, den Schlüssel aus der Zwischenablage einfügen
   - Anbieter-Firewall (falls vorhanden, z. B. Hetzner): eingehend **TCP 22** und **UDP 51821**
 - **2 · Bestehenden Server neu aufsetzen** → [eigener Abschnitt](#-bestehenden-server-neu-aufsetzen)
@@ -224,7 +224,7 @@ Das Script testet `ssh` durch den Tunnel. Klappt es, läuft **ab jetzt alles dur
 ### Hetzner
 
 1. Laptop-Script starten → bei Schritt 2 **„2 · Bestehenden Server neu aufsetzen“**
-2. [Hetzner Console](https://console.hetzner.cloud) → Server → Reiter **Rebuild** → **Ubuntu 24.04** → Rebuild
+2. [Hetzner Console](https://console.hetzner.cloud) → Server → Reiter **Rebuild** → **Ubuntu 26.04** → Rebuild
    - Server und IP bleiben, nur die Platte wird neu gemacht
 3. Reiter **Firewalls**: eingehend nur **TCP 22** und **UDP 51821**
 4. IP im Script eingeben
@@ -249,7 +249,7 @@ Danach geht es ganz normal weiter. **Kein neuer Server, kein Tarifwechsel.**
 
 ### netcup, Contabo & Co.
 
-1. Im Kundenpanel **Neuinstallation / Reinstall** mit **Ubuntu 24.04**
+1. Im Kundenpanel **Neuinstallation / Reinstall** mit **Ubuntu 26.04**
 2. Das neue Root-Passwort kommt per Mail oder steht im Panel
 3. Im Script **Weg 1 · Root-Passwort** wählen
 
@@ -388,7 +388,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 
 ## 🏢 Welcher Anbieter?
 
-hermes-shield läuft bei jedem Anbieter mit Ubuntu 24.04 oder Debian 12/13.
+hermes-shield läuft bei jedem Anbieter mit Ubuntu 26.04 LTS (empfohlen), 24.04 oder Debian 12/13.
 
 | Anbieter | Gut zu wissen |
 |---|---|

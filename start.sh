@@ -363,7 +363,7 @@ else
    1. ZUERST deinen neuen Schluessel bei Hetzner hinterlegen:
       Links "Security" → "SSH Keys" → "SSH-Key hinzufuegen" → Schluessel von oben einfuegen
       (Den brauchen wir gleich fuer das Rescue-System, falls der Login nicht klappt.)
-   2. Server anklicken → Reiter "Rebuild" → Image "Ubuntu 24.04" → "Rebuild"
+   2. Server anklicken → Reiter "Rebuild" → Image "Ubuntu 26.04" → "Rebuild"
       Der Server und seine IP bleiben, nur die Platte wird neu gemacht.
    3. Reiter "Firewalls": Eingehend erlauben  TCP 22  und  UDP $WG_PORT  (sonst nichts)
    4. Kommst du mit deinem Schluessel nicht rein? Kein Problem: Dann startest du gleich das
@@ -371,14 +371,14 @@ else
       Du brauchst KEINEN neuen Server.
 
   Andere Anbieter (netcup, Contabo, …): Im Kundenpanel "Neuinstallation" bzw. "Reinstall"
-  mit Ubuntu 24.04 waehlen. Das Root-Passwort aus der Mail brauchen wir gleich.
+  mit Ubuntu 26.04 waehlen. Das Root-Passwort aus der Mail brauchen wir gleich.
 
 ANLEITUNG
   else
     cat <<ANLEITUNG
   Egal ob netcup, Contabo, Hetzner oder ein anderer Anbieter, es kommt auf das hier an:
 
-   1. Betriebssystem:  Ubuntu 24.04 (oder Debian 12/13)
+   1. Betriebssystem:  Ubuntu 26.04 LTS (empfohlen, oder 24.04 / Debian 12/13)
    2. Groesse:         2 GB RAM reichen fuer Hermes mit Cloud-Modellen (OpenRouter, Claude, …)
                        Lokale Modelle? Dann deutlich mehr RAM.
    3. SSH-Schluessel:  Wenn der Anbieter ein Feld dafuer hat: Schluessel von oben einfuegen.
@@ -528,7 +528,7 @@ SKRIPT
       forget_hostkey "$(state_get ip)"
       sleep 25 ;;
     *KEINE_ROOTPARTITION*) warn "Ich finde die Systempartition nicht. Wurde der Server schon per Rebuild neu aufgesetzt?" ;;
-    *KEIN_LINUX*)          warn "Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 24.04, dann nochmal." ;;
+    *KEIN_LINUX*)          warn "Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 26.04, dann nochmal." ;;
     *)
       warn "Hat nicht geklappt: $(printf '%s' "$aus" | tail -n2 | tr '\n' ' ')"
       say  "  Haeufigste Gruende:"

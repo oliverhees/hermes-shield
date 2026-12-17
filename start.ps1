@@ -443,7 +443,7 @@ echo SCHLUESSEL_OK
     } elseif ($aus -match 'KEINE_ROOTPARTITION') {
         Show-Warn 'Ich finde die Systempartition nicht. Wurde der Server schon per Rebuild neu aufgesetzt?'
     } elseif ($aus -match 'KEIN_LINUX') {
-        Show-Warn 'Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 24.04, dann nochmal.'
+        Show-Warn 'Auf der Platte liegt kein Linux. Erst Rebuild mit Ubuntu 26.04, dann nochmal.'
     } else {
         Show-Warn ('Hat nicht geklappt: ' + $aus)
         Show-Say  '  Haeufigste Gruende: "Root-Passwort zuruecksetzen" statt "Rescue aktivieren & Neustart" geklickt,'
@@ -601,14 +601,14 @@ if ((Get-State 'ip') -ne '' -and (Test-SshLogin)) {
         Show-Say '  Hetzner (https://console.hetzner.cloud):'
         Show-Say '   1. ZUERST links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen" -> Schluessel von oben einfuegen'
         Show-Say '      (brauchen wir gleich fuer das Rescue-System, falls der Login nicht klappt)'
-        Show-Say '   2. Server anklicken -> Reiter "Rebuild" -> Ubuntu 24.04 -> "Rebuild"'
+        Show-Say '   2. Server anklicken -> Reiter "Rebuild" -> Ubuntu 26.04 -> "Rebuild"'
         Show-Say '      Server und IP bleiben, nur die Platte wird neu gemacht.'
         Show-Say ('   3. Reiter "Firewalls": Eingehend nur TCP 22 und UDP ' + $WgPort)
         Show-Say '   4. Login klappt nicht? Dann Rescue MIT diesem Schluessel starten, ich trage ihn ein.'
-        Show-Say '  Andere Anbieter: im Panel "Neuinstallation" mit Ubuntu 24.04, Root-Passwort bereithalten.'
+        Show-Say '  Andere Anbieter: im Panel "Neuinstallation" mit Ubuntu 26.04, Root-Passwort bereithalten.'
     } else {
         Show-Say '  Egal ob netcup, Contabo, Hetzner oder ein anderer Anbieter:'
-        Show-Say '   1. Betriebssystem: Ubuntu 24.04 (oder Debian 12/13)'
+        Show-Say '   1. Betriebssystem: Ubuntu 26.04 LTS (empfohlen, oder 24.04 / Debian 12/13)'
         Show-Say '   2. Groesse: 2 GB RAM reichen fuer Hermes mit Cloud-Modellen'
         Show-Say '   3. SSH-Schluessel: falls es ein Feld gibt, Schluessel von oben einfuegen.'
         Show-Say '      Sonst Root-Passwort aus der Mail bereithalten, ich trage den Schluessel damit ein.'

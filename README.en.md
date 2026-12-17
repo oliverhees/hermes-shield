@@ -77,7 +77,7 @@ Hermes itself needs **no** open port: it reaches Telegram, Discord and the model
 ## 🧰 What you need
 
 - 💻 **A laptop** with macOS, Linux or Windows 10/11
-- 🖥️ **A VPS** with Ubuntu 24.04 (or Debian 12/13), at least **2 GB RAM** for cloud models
+- 🖥️ **A VPS** with Ubuntu 26.04 LTS (recommended, or 24.04 / Debian 12/13), at least **2 GB RAM** for cloud models
   - freshly ordered **or** an existing one you rebuild
 - 📱 For the app: the **WireGuard app** and the **Hermes app** on your phone
 - 🔑 An API key or login for your model (e.g. Nous Portal, OpenRouter, Anthropic)
@@ -121,7 +121,7 @@ The prompts are German. Here's what each step means.
 You choose (*"Deine Wahl (1 oder 2)"*):
 
 - **1 · New server:** order one from any provider
-  - Image: **Ubuntu 24.04**
+  - Image: **Ubuntu 26.04**
   - SSH key: if there's a field for it, paste the key from your clipboard
   - Provider firewall (if any, e.g. Hetzner): inbound **TCP 22** and **UDP 51821**
 - **2 · Rebuild an existing server** → [see below](#-reuse-an-existing-server)
@@ -193,7 +193,7 @@ The script tests `ssh` through the tunnel. Once it works, **everything goes thro
 ### Hetzner
 
 1. Start the laptop script → in step 2 choose **"2 · Bestehenden Server neu aufsetzen"**
-2. [Hetzner Console](https://console.hetzner.cloud) → server → tab **Rebuild** → **Ubuntu 24.04** → Rebuild
+2. [Hetzner Console](https://console.hetzner.cloud) → server → tab **Rebuild** → **Ubuntu 26.04** → Rebuild
    - Server and IP stay, only the disk is wiped
 3. Tab **Firewalls**: inbound only **TCP 22** and **UDP 51821**
 4. Enter the IP in the script
@@ -218,7 +218,7 @@ Then everything continues as usual. **No new server, no plan change.**
 
 ### netcup, Contabo & others
 
-1. In the customer panel choose **Reinstall** with **Ubuntu 24.04**
+1. In the customer panel choose **Reinstall** with **Ubuntu 26.04**
 2. The new root password arrives by email or is shown in the panel
 3. In the script choose **option 1 · root password**
 
@@ -330,7 +330,7 @@ With `--apply` you test SSH and the firewall yourself in a **second terminal** a
 
 ## 🏢 Which provider?
 
-hermes-shield works with any provider offering Ubuntu 24.04 or Debian 12/13.
+hermes-shield works with any provider offering Ubuntu 26.04 LTS (recommended), 24.04 or Debian 12/13.
 
 | Provider | Good to know |
 |---|---|
