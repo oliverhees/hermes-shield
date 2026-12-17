@@ -304,9 +304,31 @@ else
 fi
 ok "Eintrag in ~/.ssh/config: ab jetzt reicht  ssh $NAME"
 
-PUBKEY="$(cat "$KEY.pub")"
+PUBKEY="$(tr -d '\r\n' < "$KEY.pub")"
+PUBKEY_TXT="$STATE_HOME/$NAME-schluessel.txt"
+printf '%s\n' "$PUBKEY" > "$PUBKEY_TXT"
+
+# Schluessel zum Kopieren bereitstellen. Aus dem Terminal kopiert, bricht die
+# lange Zeile gern um, dann lehnt Hetzner ihn ab. Deshalb: Zwischenablage, sonst
+# eine Textdatei im Editor oeffnen, aus der man sauber kopiert.
+show_pubkey() {
+  if printf '%s' "$PUBKEY" | clipboard; then
+    ok "Schluessel liegt in der Zwischenablage: einfach mit Strg+V / Cmd+V einfuegen"
+  else
+    warn "Keine Zwischenablage gefunden. Ich oeffne den Schluessel in einem Texteditor."
+    case "$OS" in
+      mac)   open -e "$PUBKEY_TXT" 2>/dev/null ;;
+      linux) xdg-open "$PUBKEY_TXT" >/dev/null 2>&1 & ;;
+    esac
+    say "  Dort alles markieren (Strg+A) und kopieren (Strg+C). Datei: $PUBKEY_TXT"
+    say "  (Linux-Tipp fuer die Zukunft: Paket wl-clipboard oder xclip installieren.)"
+  fi
+  say "  Wichtig: Der Schluessel ist EINE Zeile:  ssh-ed25519 AAAA… hermes-shield $NAME"
+  say "  Bricht er beim Einfuegen um, nimmt Hetzner ihn nicht an."
+}
+
 printf '%s' "$PUBKEY" | clipboard && ok "Oeffentlicher Schluessel ist in der Zwischenablage" \
-  || warn "Konnte nicht in die Zwischenablage kopieren. Bitte die Zeile unten von Hand markieren."
+  || warn "Keine Zwischenablage gefunden. In Schritt 2 oeffne ich den Schluessel im Texteditor."
 next_up "Schluessel liegt in $KEY_DIR, SSH-Eintrag \"$NAME\" steht" \
         "Server bestellen. Ich sage dir, worauf es ankommt."
 
@@ -326,8 +348,11 @@ else
   wahl="$(ask_value 'Deine Wahl (1 oder 2)' "$( [ "$(state_get modus)" = "bestehend" ] && echo 2 || echo 1)")"
   if [ "$wahl" = "2" ]; then state_set modus bestehend; else state_set modus neu; fi
 
-  printf '\n  Dein oeffentlicher Schluessel (eine Zeile, komplett kopieren):\n\n'
-  printf '  %s%s%s\n\n' "$C_BOLD" "$PUBKEY" "$C_RESET"
+  printf '\n  Dein oeffentlicher Schluessel:\n\n'
+  printf '%s\n\n' "$PUBKEY"
+  show_pubkey
+  printf '\n'
+
 
   if [ "$(state_get modus)" = "bestehend" ]; then
     cat <<ANLEITUNG
@@ -405,7 +430,6 @@ install_key_with_password() {
 # Hetzner-Rescue: Schluessel direkt auf die Platte schreiben. Fuer Server, bei
 # denen man den Schluessel nicht mehr aendern kann (Rebuild behaelt die alten Keys).
 install_key_via_rescue() {
-  printf '%s' "$PUBKEY" | clipboard >/dev/null 2>&1 || true
   cat <<RESCUE
 
   $(printf '%s' "$C_BOLD")Schluessel ueber das Rescue-System eintragen$(printf '%s' "$C_RESET")
@@ -414,8 +438,7 @@ install_key_via_rescue() {
 
    1. ZUERST den Schluessel bei Hetzner hinterlegen (falls noch nicht passiert):
       Hetzner Console → links "Security" → "SSH Keys" → "SSH-Key hinzufuegen"
-      Diesen Schluessel einfuegen (liegt schon in der Zwischenablage):
-      $PUBKEY
+      Schluessel einfuegen (siehe unten: Zwischenablage oder Texteditor)
 
    2. DANN das Rescue-System MIT diesem Schluessel starten:
       Dein Server → Reiter "Rescue" → Betriebssystem linux64
@@ -433,6 +456,8 @@ install_key_via_rescue() {
   Platte ein und starte den Server normal neu.
 
 RESCUE
+  show_pubkey
+  printf '\n'
   pause_enter
   local skript
   skript="$(cat <<SKRIPT

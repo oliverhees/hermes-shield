@@ -384,8 +384,7 @@ function Install-KeyViaRescue {
     Show-Say '  Schluessel ueber das Rescue-System eintragen'
     Show-Say '  Weg A (empfohlen, ohne Passwort) - in dieser Reihenfolge:'
     Show-Say '   1. ZUERST: Hetzner Console -> links "Security" -> "SSH Keys" -> "SSH-Key hinzufuegen"'
-    Show-Say '      Diesen Schluessel einfuegen (liegt in der Zwischenablage):'
-    Show-Say ('      ' + $PubKey)
+    Show-Say '      Schluessel einfuegen: liegt in der Zwischenablage (Strg+V), ist EINE Zeile'
     Show-Say '   2. DANN: Server -> Reiter "Rescue" -> linux64 -> bei "SSH-Key" diesen Schluessel ANHAKEN'
     Show-Say '      War Rescue schon aktiv? Erst deaktivieren, dann mit Schluessel neu aktivieren.'
     Show-Say '      -> "Rescue aktivieren & Neustart"   (NICHT "Root-Passwort zuruecksetzen")'
@@ -585,7 +584,9 @@ if ((Get-State 'ip') -ne '' -and (Test-SshLogin)) {
     Write-Host ''
     Show-Say '  Dein oeffentlicher Schluessel (eine Zeile, komplett kopieren):'
     Write-Host ''
-    Write-Host ('  ' + $PubKey) -ForegroundColor White
+    Write-Host $PubKey -ForegroundColor White
+    Write-Host ''
+    try { Set-Clipboard -Value $PubKey; Show-Ok 'Schluessel liegt in der Zwischenablage: mit Strg+V einfuegen (nicht aus dem Fenster kopieren)' } catch { }
     Write-Host ''
     if ((Get-State 'modus') -eq 'bestehend') {
         Write-Host '  ACHTUNG: Neu aufsetzen loescht ALLES auf dem Server.' -ForegroundColor Yellow
