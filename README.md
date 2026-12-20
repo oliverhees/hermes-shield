@@ -208,7 +208,8 @@ Das Script testet `ssh` durch den Tunnel. Klappt es, läuft **ab jetzt alles dur
 
 ### Schritt 8 · Fertig
 
-- Alle App-Daten liegen auf deinem Laptop in **`~/hermes-shield-app-<name>/`**
+- Die Anleitung **`ZUGANGSDATEN.md`** öffnet sich von selbst. Sie liegt in **`~/hermes-shield-app-<name>/`**
+- Einfach Schritt für Schritt abarbeiten: Handy (4 Schritte), Desktop (3 Schritte)
 - Auf Wunsch zeigt das Script die **QR-Codes** fürs Handy (Tunnel + Schlüssel)
 
 > 🔐 Der Ordner `hermes-shield-app-<name>` ist dein **Generalschlüssel**. Nach dem Eintragen löschen oder in den Passwortmanager legen.
@@ -301,7 +302,7 @@ Beides geht nur als Benutzer **`hermes`**, dort wohnt Hermes. hermes-shield legt
 - 🧱 Grenzen: Weiterleitung nur auf `127.0.0.1`, kein `-R`, kein Agent-Forwarding, kein root, kein sudo (außer `hermes-apt`)
 - 🐚 `mosh` für das Terminal (nur im Tunnel erreichbar)
 
-Nur Chat, ohne Terminal? Dafür gibt es weiter den eingeschränkten Benutzer **`hermesapp`** (Schlüssel `hermes-app-key`), der **nur** den Tunnel zu `127.0.0.1:9120` darf.
+Für Fortgeschrittene: Auf dem Server gibt es weiter den eingeschränkten Benutzer `hermesapp` (nur Chat-Tunnel, kein Terminal). Die Anleitung nutzt ihn bewusst nicht, damit es nur **einen** Weg gibt.
 
 ### Die Felder in der App
 
@@ -465,7 +466,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 |---|---|
 | `/var/lib/hermes-shield/` | Zustand (was ist erledigt) |
 | `/var/lib/hermes-shield/wireguard/` | `laptop.conf`, `handy.conf` |
-| `/var/lib/hermes-shield/app/` | `hermes-app-key`, `verbindung.txt`, `verbindung.json` |
+| `/var/lib/hermes-shield/app/` | `ZUGANGSDATEN.md`, `hermes-handy-key`, `hermes-desktop-key`, `verbindung.txt` (+ `hermes-app-key`, `verbindung.json`) |
 | `/var/log/hermes-shield.log` | Protokoll |
 | `/home/hermes/.hermes/` | Hermes-Daten und -Konfiguration |
 

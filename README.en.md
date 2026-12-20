@@ -177,7 +177,8 @@ The script tests `ssh` through the tunnel. Once it works, **everything goes thro
 
 ### Step 8 · Done
 
-- All app data is on your laptop in **`~/hermes-shield-app-<name>/`**
+- The guide **`ZUGANGSDATEN.md`** opens by itself. It lives in **`~/hermes-shield-app-<name>/`**
+- Just follow it step by step: phone (4 steps), desktop (3 steps)
 - If you want, the script shows the **QR codes** for your phone (tunnel + key)
 
 > 🔐 The `hermes-shield-app-<name>` folder is your **master key**. Delete it after setting up the app, or move it into your password manager.
@@ -270,7 +271,7 @@ Both only work as user **`hermes`**, the user Hermes lives in. hermes-shield cre
 - 🧱 limits: forwarding to `127.0.0.1` only, no `-R`, no agent forwarding, no root, no sudo (except `hermes-apt`)
 - 🐚 `mosh` for the terminal (reachable only through the tunnel)
 
-Chat only, no terminal? The restricted user **`hermesapp`** (key `hermes-app-key`) is still there and may **only** open the tunnel to `127.0.0.1:9120`.
+For advanced users: the restricted user `hermesapp` (chat tunnel only, no terminal) still exists on the server. The guide deliberately does not use it, so there is only **one** way.
 
 ### The fields in the app
 
@@ -301,7 +302,7 @@ Chat only, no terminal? The restricted user **`hermesapp`** (key `hermes-app-key
 ### Getting the key file onto your phone
 
 - **Option A · QR code (easiest):** the script shows the key as a QR code. Scan it with your phone camera → copy the text → tap **Paste** in the app
-- **Option B · File:** transfer `hermes-app-key` via cable, AirDrop or Nearby Share → **Import a private key** in the app
+- **Option B · File:** transfer `hermes-handy-key` via cable, AirDrop or Nearby Share → **Import a private key** in the app
 
 > ⚠️ After lockdown: **turn the WireGuard tunnel ON first, then connect in the app.**
 

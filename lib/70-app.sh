@@ -363,7 +363,7 @@ HERMES-APP (HANDY) · VERBINDUNG            erstellt $(date '+%d.%m.%Y %H:%M')
     SSH authentication . Private key   ->  Datei: $(basename "$handy_key")
     Gateway host ....... 127.0.0.1
     Gateway port ....... $APP_PORT
-    Name ............... $name
+    Name ............... Hermes
 
   ▸ SIGN IN
     Method ............. Password
@@ -375,15 +375,14 @@ HERMES-APP (HANDY) · VERBINDUNG            erstellt $(date '+%d.%m.%Y %H:%M')
     Host ............... $host
     Username ........... $handy_user
     SSH port ........... 22
-    Terminal protocol .. SSH   (Mosh geht auch, nur im Tunnel)
+    Terminal protocol .. SSH
     Private key ........ derselbe: $(basename "$handy_key")
 
 =====================================================================
   WireGuard-Tunnel auf dem Handy noetig: $lock
   $( [ "$lock" = "ja" ] && printf 'SSH geht nur noch durch den Tunnel. Erst Tunnel AN, dann App verbinden.' || printf 'Nach --lockdown wird der SSH host zu %s (dann Tunnel noetig).' "$WG_SERVER_IP")
 
-  Desktop-App (Mac/Windows/Linux): siehe ZUGANGSDATEN.md
-    SSH host $HERMES_USER@$host:22, Schluesseldatei hermes-desktop-key
+  Desktop-App und alles andere: siehe ZUGANGSDATEN.md
 
   Diese Datei und die Schluessel sind wie ein Haustuerschluessel.
   Nicht in Chats, Mails oder Cloud-Ordner legen. Nach dem Eintragen loeschen.
@@ -443,87 +442,79 @@ JSON
 # (Editor, GitHub, Obsidian, Passwortmanager-Notiz).
 app_write_md() {
   local host="$1" name="$2" lock="$3" web_user="$4" web_pw="$5" handy_key="$6" handy_user="$7"
-  local wg_hinweis handy_datei
+  local handy_datei
   handy_datei="$(basename "$handy_key")"
-  if [ "$lock" = "ja" ]; then
-    wg_hinweis="**Ja.** SSH geht nur noch durch den Tunnel. Erst WireGuard AN, dann die App verbinden."
-  else
-    wg_hinweis="Noch nicht (Lockdown fehlt). Nach \`--lockdown\` wird der SSH-Host zu \`$WG_SERVER_IP\`."
-  fi
   {
     cat <<MD
-# 🛡️ Hermes-Server \`$name\` · Deine Zugangsdaten
+# 🛡️ Dein Hermes-Server · Zugangsdaten
 
-> Erstellt am $(date '+%d.%m.%Y um %H:%M') von hermes-shield.
->
-> ⚠️ **Diese Datei ist ein Generalschlüssel.** Sie enthält Passwörter und private Schlüssel.
-> In den Passwortmanager legen (als sichere Notiz) und danach hier löschen.
-> Nicht in Chats, Mails oder Cloud-Ordner.
+> ⚠️ **Generalschlüssel.** Enthält Passwort und private Schlüssel.
+> Nach dem Einrichten in den Passwortmanager legen (sichere Notiz) und diese Datei löschen.
 
----
-
-## 🧭 Auf einen Blick
-
-| Was | Wert |
-|---|---|
-| Server (Name) | \`$name\` |
-| SSH-Host | \`$host\` |
-| WireGuard nötig? | $wg_hinweis |
-| Handy-App: SSH + Terminal | Benutzer \`$handy_user\`, Schlüssel \`$handy_datei\` |
-| Desktop-App: SSH | Benutzer \`$HERMES_USER\`, Schlüssel \`hermes-desktop-key\` |
-| App-Anmeldung | \`$web_user\` / \`$web_pw\` |
-
-**Warum der Benutzer \`$HERMES_USER\`?**
-
-- Beide Apps machen per SSH mehr als nur einen Tunnel.
-- Sie **starten Hermes-Befehle auf dem Server** (\`hermes gateway attach\`).
-- Die Handy-App öffnet zusätzlich ein **Terminal** (SSH oder Mosh).
-- Das geht nur als \`$HERMES_USER\`, dort wohnt Hermes.
-- Jedes Gerät hat einen **eigenen Schlüssel**: Handy weg? Nur den Handy-Schlüssel sperren.
+Erstellt am $(date '+%d.%m.%Y um %H:%M') · Server \`$name\`
 
 ---
 
-## 📱 1. Handy-App
+## 🔴 Immer zuerst: WireGuard AN
 
-### Schritt 1 · WireGuard aufs Handy
+Ohne WireGuard-Tunnel kommt keine App an den Server. Das ist Absicht (Schutz).
+
+- 📱 Handy: WireGuard-App → Tunnel **AN**
+- 💻 Laptop: WireGuard → Tunnel **AN**
+$( [ "$lock" = "ja" ] || printf '\n> ℹ️ Der Lockdown fehlt noch. Danach ist der Server **nur noch** über den Tunnel erreichbar.\n' )
+
+---
+
+## 📱 Handy-App · 4 Schritte
+
+**Schritt 1 · WireGuard einrichten (nur einmal)**
 
 - [ ] WireGuard-App installieren
-- [ ] Plus → **"Aus QR-Code erstellen"** → QR scannen
-  (QR nochmal zeigen: \`sudo /opt/hermes-shield/install.sh --handy-qr\`)
+- [ ] **+** → **Aus QR-Code erstellen** → QR scannen
 - [ ] Tunnel **AN**
 
-### Schritt 2 · SSH-Verbindung (Chat mit Hermes)
+QR fehlt? Auf dem Laptop im Ordner dieser Datei: \`wireguard-handy.conf\` öffnen und importieren.
 
-| Feld | Eintrag |
+**Schritt 2 · Schlüssel aufs Handy (nur einmal)**
+
+Am einfachsten per QR-Code (zeigt das Laptop-Script am Ende, oder: \`ssh <name> sudo /opt/hermes-shield/install.sh --app-info\`):
+
+- [ ] QR-Code mit der Handy-Kamera scannen → Text **kopieren**
+- [ ] In der App bei **Private Key** → **Paste**
+
+Ohne QR: den Schlüssel ganz unten in diesem Abschnitt kopieren, **alles** von \`-----BEGIN\` bis \`-----END OPENSSH PRIVATE KEY-----\`.
+
+**Schritt 3 · SSH-Verbindung eintragen**
+
+Genau so abtippen. Nichts anderes eintragen.
+
+| Feld in der App | Eintrag |
 |---|---|
 | SSH host | \`$host\` |
 | SSH port | \`22\` |
 | SSH username | \`$handy_user\` |
-| SSH authentication | **Private key** → Paste oder Import (Schlüssel unten) |
+| SSH authentication | **Private key** (aus Schritt 2) |
 | Gateway host | \`127.0.0.1\` |
 | Gateway port | \`$APP_PORT\` |
-| Name | \`$name\` |
-| Sign in → Method | **Password** |
-| Username | \`$web_user\` |
-| Password | \`$web_pw\` |
-| Remember password | an |
+| Name | \`Hermes\` |
+| Sign in · Method | **Password** |
+| Sign in · Username | \`$web_user\` |
+| Sign in · Password | \`$web_pw\` |
+| Remember password | **an** |
 
-### Schritt 3 · Terminal Connection (Shell auf dem Server)
+**Schritt 4 · Terminal Connection eintragen**
 
-| Feld | Eintrag |
+| Feld in der App | Eintrag |
 |---|---|
 | Host | \`$host\` |
 | Username | \`$handy_user\` |
 | SSH Port | \`22\` |
-| Terminal Protocol | **SSH** (empfohlen) · **Mosh** geht auch, nur mit WireGuard AN |
-| Private Key | derselbe Schlüssel wie oben (\`$handy_datei\`) |
+| Terminal Protocol | **SSH** |
+| Private Key | derselbe wie in Schritt 2 |
 
-> 💡 Im Terminal bist du \`$handy_user\`: kein root, kein sudo.
-> Pakete installieren: \`sudo hermes-apt <paket>\`
+✅ Fertig. Verbinden.
 
-### Schlüssel für die Handy-App (\`$handy_datei\`)
-
-Gilt für SSH-Verbindung **und** Terminal.
+**🔑 Handy-Schlüssel** (\`$handy_datei\`), für Schritt 2:
 
 \`\`\`text
 MD
@@ -531,36 +522,43 @@ MD
     cat <<MD
 \`\`\`
 
-<details>
-<summary>Nur Chat, ohne Terminal: der eingeschränkte Tunnel-Zugang (<code>$APP_USER</code>)</summary>
+---
 
-- Benutzer \`$APP_USER\` darf **nur** den Tunnel zu \`127.0.0.1:$APP_PORT\`.
-- Keine Shell, kein Terminal, keine Hermes-Befehle.
-- Reicht für den Chat (so lief es bisher). Terminal geht damit **nicht**.
-- Schlüssel \`hermes-app-key\`:
+## 💻 Desktop-App · 3 Schritte
 
-\`\`\`text
-MD
-    cat "$APP_KEY"
-    cat <<MD
-\`\`\`
+Das Laptop-Script hat schon alles vorbereitet (Schlüssel + Eintrag in \`~/.ssh/config\`).
 
-</details>
+**Schritt 1** · WireGuard auf dem Laptop **AN**
+
+**Schritt 2** · Desktop-App → **Settings** → **Machines** → **Add** → **SSH**
+
+| Feld in der App | Eintrag |
+|---|---|
+| SSH host | \`<name>-desktop\` |
+| Hermes path | **leer lassen** |
+
+**Schritt 3** · **Save connection** → **Test** → es erscheint *Reachable* ✅
 
 ---
 
-## 💻 2. Desktop-App (Mac, Windows, Linux)
+## 🆘 Wenn etwas nicht geht
 
-**Vorher:** WireGuard auf dem Laptop **AN**.
+| Was passiert | Das hilft |
+|---|---|
+| Zeitüberschreitung / "timed out" | WireGuard ist aus. Einschalten. |
+| *"Permission denied (publickey)"* | Schlüssel nicht vollständig kopiert. Nochmal **alles** von \`-----BEGIN\` bis \`-----END …-----\` kopieren. |
+| *"Hermes is not installed on the remote host"* | Benutzername falsch. Er muss genau \`$HERMES_USER\` heißen. |
+| Anmeldung (Sign in) abgelehnt | Tippfehler im Passwort? Neues Passwort: \`ssh <name> sudo /opt/hermes-shield/install.sh --app-new-password\` |
+| Desktop: *Reachable* kommt nicht | Laptop-Script \`start.sh\` / \`start.ps1\` einfach nochmal starten. Es repariert den Eintrag und testet. |
+| Alles nochmal anzeigen | \`ssh <name> sudo /opt/hermes-shield/install.sh --app-info\` |
+| Ausgesperrt | \`NOTFALL.md\` im Repo |
 
-### Weg A · SSH (empfohlen)
+<details>
+<summary>Für Fortgeschrittene (nur wenn du es brauchst)</summary>
 
-Chats laufen auf dem Server weiter, auch wenn du die App schließt.
-
-1. Schlüssel speichern (macht das Laptop-Script automatisch):
-   - Mac/Linux: \`~/.ssh/hermes-shield/<name>-desktop\`
-   - Windows: \`%USERPROFILE%\\.ssh\\hermes-shield\\<name>-desktop\`
-2. Eintrag in \`~/.ssh/config\` (macht das Laptop-Script automatisch):
+- **Terminal per Mosh** statt SSH: geht auch, nur mit WireGuard AN.
+- **Desktop ohne SSH:** Art **Remote machine**, URL \`http://$WG_SERVER_IP:$APP_PORT\`, Sign in mit \`$web_user\` / Passwort von oben.
+- **Desktop-Eintrag von Hand** (falls das Laptop-Script nicht lief), in \`~/.ssh/config\`:
 
 \`\`\`text
 Host <name>-desktop
@@ -569,38 +567,9 @@ Host <name>-desktop
     IdentityFile ~/.ssh/hermes-shield/<name>-desktop
     IdentitiesOnly yes
     HostKeyAlias hermes-shield-<name>
-    ServerAliveInterval 30
 \`\`\`
 
-3. Desktop-App → **Settings → Machines → Add** → Art **SSH**
-
-| Feld | Eintrag |
-|---|---|
-| SSH host | \`<name>-desktop\` (der Eintrag aus Schritt 2) |
-| Hermes path | \`$(hermes_bin)\` (darf auch leer bleiben) |
-
-4. **Save connection** → **Test** → warten auf *"Reachable"* ✅
-
-> 💡 \`<name>\` ist der Name, den du im Laptop-Script vergeben hast.
-> Kommt die Datei vom Laptop-Script, steht ganz unten dein fertiger Eintrag.
-
-**Test im Terminal** (muss den Pfad zu hermes ausgeben):
-
-\`\`\`bash
-ssh <name>-desktop 'command -v hermes'
-\`\`\`
-
-### Weg B · Remote-URL (ohne SSH, nur im Tunnel)
-
-Falls Weg A nicht klappt. Geht nur mit WireGuard AN.
-
-| Feld | Eintrag |
-|---|---|
-| Art | **Remote machine** |
-| URL | \`http://$WG_SERVER_IP:$APP_PORT\` |
-| Anmeldung | **Sign in** → \`$web_user\` / \`$web_pw\` |
-
-### Schlüssel für die Desktop-App (\`hermes-desktop-key\`)
+- **Desktop-Schlüssel** (\`hermes-desktop-key\`), gehört nach \`~/.ssh/hermes-shield/<name>-desktop\`:
 
 \`\`\`text
 MD
@@ -608,18 +577,7 @@ MD
     cat <<MD
 \`\`\`
 
----
-
-## 🌐 3. WireGuard-Tunnel
-
-| Was | Wert |
-|---|---|
-| Server im Tunnel | \`$WG_SERVER_IP\` |
-| Port (UDP) | \`$WG_PORT\` |
-| Laptop | \`10.9.0.2\` |
-| Handy | \`10.9.0.3\` |
-
-### Handy-Tunnel (\`wireguard-handy.conf\`)
+- **WireGuard-Handy-Tunnel** (\`wireguard-handy.conf\`):
 
 \`\`\`ini
 MD
@@ -627,7 +585,7 @@ MD
     cat <<MD
 \`\`\`
 
-### Laptop-Tunnel (\`wireguard-laptop.conf\`)
+- **WireGuard-Laptop-Tunnel**:
 
 \`\`\`ini
 MD
@@ -635,32 +593,10 @@ MD
     cat <<MD
 \`\`\`
 
----
+- **Handy oder Laptop verloren?** Auf dem Server \`/var/lib/hermes-shield/app/hermes-handy-key*\` (bzw. \`hermes-desktop-key*\`) löschen, dann \`sudo /opt/hermes-shield/install.sh --desktop\`. Der alte Schlüssel gilt sofort nicht mehr.
+- **Sicherheit:** Von außen ist nur UDP \`$WG_PORT\` (WireGuard) offen. Die Apps loggen sich als \`$HERMES_USER\` ein: kein root, kein sudo (außer \`hermes-apt\`), Weiterleitung nur auf \`127.0.0.1\`.
 
-## 🆘 4. Wenn etwas nicht geht
-
-| Problem | Lösung |
-|---|---|
-| *"Hermes is not installed on the remote host"* | Falscher Benutzer. Er muss \`$HERMES_USER\` sein, **nicht** \`$APP_USER\`. |
-| Terminal öffnet nicht | Benutzer \`$HERMES_USER\` + Handy-Schlüssel eintragen. Mit \`$APP_USER\` gibt es kein Terminal. |
-| Mosh verbindet nicht | WireGuard AN? Sonst Protokoll **SSH** nehmen. |
-| *"Permission denied (publickey)"* | Falscher Schlüssel. Handy: \`$handy_datei\`. Desktop: \`hermes-desktop-key\`. |
-| Zeitüberschreitung | WireGuard-Tunnel ist aus. Einschalten. |
-| Login abgelehnt | Neues Passwort: \`sudo /opt/hermes-shield/install.sh --app-new-password\` |
-| Alles nochmal anzeigen | \`sudo /opt/hermes-shield/install.sh --app-info\` |
-| Zustand prüfen | \`sudo /opt/hermes-shield/install.sh --status\` |
-| Ausgesperrt | \`NOTFALL.md\` im Repo |
-
----
-
-## 🔐 5. Sicherheit in einem Satz pro Punkt
-
-- Von außen ist nur UDP \`$WG_PORT\` (WireGuard) offen. SSH, Mosh und die Webapp gehen nur im Tunnel.
-- \`$HERMES_USER\` (Handy + Desktop): Shell ohne root, sudo nur für \`hermes-apt\` (Pakete aus den offiziellen Quellen).
-- Weiterleitung nur auf \`127.0.0.1\`, kein Agent- oder X11-Forwarding, kein \`-R\`.
-- Wer einen der Schlüssel hat, kann alles, was Hermes kann. Schlüssel also gut wegschließen.
-- Handy verloren? Auf dem Server \`/var/lib/hermes-shield/app/hermes-handy-key*\` löschen, dann \`sudo /opt/hermes-shield/install.sh --desktop\`. Der alte Schlüssel gilt dann nicht mehr.
-- Laptop verloren? Dasselbe mit \`hermes-desktop-key*\`.
+</details>
 MD
   } > "$APP_MD"
 }
