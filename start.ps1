@@ -786,7 +786,16 @@ while ($true) {
         continue
     }
     if ($S_Phase -eq 'done') { break }
-    if ($rc -ne 0) {
+    if ($rc -eq 255) {
+        # 255 = ssh selbst kam nicht durch (nicht das Server-Script).
+        Show-Warn 'Der Server laesst gerade keine SSH-Verbindung zu.'
+        Write-Host '  Haeufigster Grund: zu viele Verbindungen in kurzer Zeit -> die Firewall'
+        Write-Host '  bremst kurz. Das loest sich von selbst. Wir warten 45 Sekunden.'
+        Start-Sleep -Seconds 45
+        Write-Host '  Falls es gleich wieder nicht klappt: In der Web-Konsole deines Anbieters'
+        Write-Host '  als root einloggen und eingeben:   ufw allow 22/tcp   und dann   ufw delete limit 22/tcp'
+        if (-not (Read-YesNo 'Nochmal versuchen?' 'j')) { $Durchgelaufen = $true; exit 1 }
+    } elseif ($rc -ne 0) {
         Show-Warn ('Der Server-Teil ist mit Fehler beendet (Code ' + $rc + '). Siehe Ausgabe oben.')
         if (-not (Read-YesNo 'Nochmal versuchen?' 'j')) { $Durchgelaufen = $true; exit 1 }
     }
