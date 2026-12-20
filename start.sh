@@ -146,6 +146,30 @@ write_ssh_config() {
   chmod 600 "$SSH_CONFIG"
 }
 
+# Eigener Host-Block fuer die Desktop-App (Benutzer hermes, eigener Schluessel).
+# write_desktop_ssh_config <alias> <host> <user> <schluesseldatei>
+# HostKeyAlias: jeder hermes-shield-Server hat im Tunnel dieselbe IP (10.9.0.1).
+# So kommen sich mehrere Server in known_hosts nicht in die Quere.
+write_desktop_ssh_config() {
+  local alias="$1" host="$2" user="$3" key="$4"
+  mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
+  [ -f "$SSH_CONFIG" ] || { touch "$SSH_CONFIG"; chmod 600 "$SSH_CONFIG"; }
+  awk -v name="$alias" '
+    /^Host / { drop = ($2 == name) }
+    !drop { print }
+  ' "$SSH_CONFIG" > "$SSH_CONFIG.tmp" && chmod 600 "$SSH_CONFIG.tmp" && mv "$SSH_CONFIG.tmp" "$SSH_CONFIG"
+  {
+    printf 'Host %s\n' "$alias"
+    printf '    HostName %s\n' "$host"
+    printf '    User %s\n' "$user"
+    printf '    IdentityFile %s\n' "$key"
+    printf '    IdentitiesOnly yes\n'
+    printf '    HostKeyAlias hermes-shield-%s\n' "$NAME"
+    printf '    ServerAliveInterval 30\n'
+  } >> "$SSH_CONFIG"
+  chmod 600 "$SSH_CONFIG"
+}
+
 # laptop.env vom Server lesen -> lokale Variablen
 read_server_env() {
   local raw=""
@@ -161,6 +185,7 @@ read_server_env() {
   S_REBOOT="$(printf '%s\n' "$raw" | sed -n 's/^reboot=//p' | tail -n1)"
   S_WATCHDOG="$(printf '%s\n' "$raw" | sed -n 's/^watchdog=//p' | tail -n1)"
   S_APPDIR="$(printf '%s\n' "$raw" | sed -n 's/^app_dir=//p' | tail -n1)"
+  S_APPHOST="$(printf '%s\n' "$raw" | sed -n 's/^app_ssh_host=//p' | tail -n1)"
 }
 
 # Server-Script starten (interaktiv). Gibt den Exit-Code zurueck.
@@ -668,21 +693,71 @@ step "Schritt 6 · Daten fuer die Hermes-App"
 APP_LOCAL="$HOME/hermes-shield-app-$NAME"
 mkdir -p "$APP_LOCAL"; chmod 700 "$APP_LOCAL"
 APPDIR="${S_APPDIR:-$SRV_STATE/app}"
-geholt=0
-for f in verbindung.txt verbindung.json hermes-app-key hermes-app-key.pub; do
-  ssh -o BatchMode=yes "$NAME" "sudo cat $APPDIR/$f" > "$APP_LOCAL/$f" 2>/dev/null && geholt=$(( geholt + 1 )) || rm -f "$APP_LOCAL/$f"
-done
-ssh -o BatchMode=yes "$NAME" "sudo cat $SRV_STATE/wireguard/handy.conf" > "$APP_LOCAL/wireguard-handy.conf" 2>/dev/null || rm -f "$APP_LOCAL/wireguard-handy.conf"
+APP_MD_LOCAL="$APP_LOCAL/ZUGANGSDATEN.md"
+DESK_ALIAS="$NAME-desktop"
+DESK_KEY="$KEY_DIR/$DESK_ALIAS"
+# Nur was du brauchst. Alte Dateien frueherer Versionen weg, damit nichts verwirrt.
+rm -f "$APP_LOCAL"/hermes-app-key* "$APP_LOCAL"/verbindung.json "$APP_LOCAL"/hermes-desktop-key* 2>/dev/null
+TMP_DESK="$(mktemp -d)"; chmod 700 "$TMP_DESK"
+( umask 077
+  for f in ZUGANGSDATEN.md verbindung.txt hermes-handy-key; do
+    ssh -o BatchMode=yes "$NAME" "sudo cat $APPDIR/$f" > "$APP_LOCAL/$f" 2>/dev/null || rm -f "$APP_LOCAL/$f"
+  done
+  ssh -o BatchMode=yes "$NAME" "sudo cat $SRV_STATE/wireguard/handy.conf" > "$APP_LOCAL/wireguard-handy.conf" 2>/dev/null || rm -f "$APP_LOCAL/wireguard-handy.conf"
+  ssh -o BatchMode=yes "$NAME" "sudo cat $APPDIR/hermes-desktop-key" > "$TMP_DESK/key" 2>/dev/null || rm -f "$TMP_DESK/key"
+)
 chmod 600 "$APP_LOCAL"/* 2>/dev/null || true
-if [ "$geholt" -ge 3 ]; then
-  ok "Alles liegt in: $APP_LOCAL"
-  say "    verbindung.txt          alle Felder fuer die App, zum Abtippen"
-  say "    hermes-app-key          die Schluesseldatei (\"Import a private key\")"
-  say "    wireguard-handy.conf    der Tunnel fuers Handy"
-  say "    verbindung.json         dasselbe maschinenlesbar"
-  [ "$OS" = "mac" ] && open "$APP_LOCAL" 2>/dev/null
+
+# --- Desktop-App: Schluessel + ~/.ssh/config, dann genau so testen wie die App ---
+desk_ok=""
+if [ -s "$TMP_DESK/key" ]; then
+  mkdir -p "$KEY_DIR"; chmod 700 "$KEY_DIR"
+  cp "$TMP_DESK/key" "$DESK_KEY"; chmod 600 "$DESK_KEY"
+  ssh-keygen -y -f "$DESK_KEY" > "$DESK_KEY.pub" 2>/dev/null || rm -f "$DESK_KEY.pub"
+  desk_host="${S_APPHOST:-${S_WGIP:-10.9.0.1}}"
+  write_desktop_ssh_config "$DESK_ALIAS" "$desk_host" "hermes" "$DESK_KEY"
+  ok "Desktop-App vorbereitet: Eintrag \"$DESK_ALIAS\" in ~/.ssh/config"
+  # shellcheck disable=SC2016  # $HOME soll auf dem Server aufgeloest werden
+  if ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$DESK_ALIAS" \
+       'command -v hermes >/dev/null && echo HERMES_OK' 2>/dev/null | grep -q HERMES_OK; then
+    ok "Desktop-Test: klappt (genau so verbindet sich die App)"
+    desk_ok=1
+  else
+    warn "Desktop-Test hat nicht geklappt. WireGuard auf dem Laptop AN? Dann start.sh nochmal starten."
+  fi
 else
-  warn "App-Daten konnten nicht geholt werden. Auf dem Server: sudo $SERVER_DIR/install.sh --app-info"
+  warn "Kein Desktop-Schluessel vom Server bekommen. start.sh einfach nochmal starten."
+fi
+rm -rf "$TMP_DESK"
+
+# --- Die eine Datei: Platzhalter fuellen, Status anhaengen ---------------------
+if [ -s "$APP_MD_LOCAL" ]; then
+  ( umask 077; sed "s/<name>/$NAME/g" "$APP_MD_LOCAL" > "$APP_MD_LOCAL.tmp" ) && mv "$APP_MD_LOCAL.tmp" "$APP_MD_LOCAL"
+  chmod 600 "$APP_MD_LOCAL"
+  cat >> "$APP_MD_LOCAL" <<MD
+
+---
+
+**Geprüft am $(date '+%d.%m.%Y %H:%M') von deinem Laptop:** Desktop-Zugang $( [ -n "$desk_ok" ] && printf '✅ klappt' || printf '⚠️ noch nicht (WireGuard AN, dann start.sh nochmal)' )
+MD
+fi
+
+if [ -s "$APP_MD_LOCAL" ]; then
+  ok "Alles liegt in: $APP_LOCAL"
+  say "    ZUGANGSDATEN.md         ← DIE Anleitung. Alles steht hier drin."
+  say "    hermes-handy-key        Schluessel fuer die Handy-App"
+  say "    wireguard-handy.conf    Tunnel fuers Handy"
+  say "    verbindung.txt          Kurzfassung zum Abtippen"
+  printf '\n  %s📄 Hier ansehen:%s %s\n' "$C_BOLD" "$C_RESET" "$APP_MD_LOCAL"
+  printf '     Link:      file://%s\n\n' "$APP_MD_LOCAL"
+  # Gleich oeffnen, damit niemand suchen muss.
+  if [ "$OS" = "mac" ]; then
+    open -e "$APP_MD_LOCAL" 2>/dev/null || open "$APP_LOCAL" 2>/dev/null
+  elif command -v xdg-open >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    xdg-open "$APP_MD_LOCAL" >/dev/null 2>&1 &
+  fi
+else
+  warn "App-Daten konnten nicht geholt werden. start.sh einfach nochmal starten."
 fi
 
 if ask_yn "QR-Codes fuers Handy jetzt anzeigen (Tunnel + Schluessel)?" "j"; then
@@ -702,9 +777,13 @@ cat <<FERTIG
 
    Server:     Tunnel an, dann  ssh $NAME     (Benutzer $(state_get user), Schluessel in $KEY_DIR)
    Hermes:     schreib ihm im Messenger, den du eingerichtet hast
-   Handy-App:  1. WireGuard-App: Tunnel AN
-               2. Hermes-App → Connect: Felder aus  $APP_LOCAL/verbindung.txt
-               3. SSH authentication → Private key → Paste (QR) oder Import (Datei)
+
+   $(printf '%s' "$C_BOLD")Jetzt nur noch die Apps einrichten:$(printf '%s' "$C_RESET")
+   → Oeffne  $APP_MD_LOCAL
+   → Mach Schritt fuer Schritt, was dort steht. Mehr nicht.
+
+   Kurz:  Handy  = Benutzer hermes + Schluessel hermes-handy-key
+          Laptop = Desktop-App → SSH host  $DESK_ALIAS
 
   Von aussen ist nur noch der Tunnel-Port offen. Ohne Tunnel: nichts. Genau so soll es sein.
 

@@ -299,6 +299,46 @@ function Write-SshConfig {
 }
 
 # laptop.env vom Server lesen. Setzt die S_*-Variablen im Skript-Bereich.
+# Eigener Host-Block fuer die Desktop-App (Benutzer hermes, eigener Schluessel).
+# HostKeyAlias: jeder hermes-shield-Server hat im Tunnel dieselbe IP (10.9.0.1).
+function Write-DesktopSshConfig {
+    param([string]$Alias, [string]$HostAdresse, [string]$User, [string]$KeyPfad)
+    if (-not (Test-Path -LiteralPath $SshHome)) { $null = New-Item -ItemType Directory -Path $SshHome -Force }
+    $behalten = @()
+    if (Test-Path -LiteralPath $SshConfig) {
+        $drop = $false
+        foreach ($zeile in @(Get-Content -LiteralPath $SshConfig -ErrorAction SilentlyContinue)) {
+            $text = [string]$zeile
+            if ($text -match '^\s*Host\s+(\S+)') { $drop = ($matches[1] -ceq $Alias) }
+            if (-not $drop) { $behalten += $text }
+        }
+    }
+    if ($KeyPfad -match '\s') { $keyEintrag = '"' + $KeyPfad + '"' } else { $keyEintrag = $KeyPfad }
+    $neu = @(
+        ('Host ' + $Alias),
+        ('    HostName ' + $HostAdresse),
+        ('    User ' + $User),
+        ('    IdentityFile ' + $keyEintrag),
+        '    IdentitiesOnly yes',
+        ('    HostKeyAlias hermes-shield-' + $Name),
+        '    ServerAliveInterval 30'
+    )
+    $alles = @($behalten) + @($neu)
+    Write-TextFileNoBom -Path $SshConfig -Text (($alles -join "`n") + "`n")
+}
+
+# Private Schluesseldatei nur fuer den eigenen Benutzer lesbar machen.
+# OpenSSH fuer Windows verweigert sonst den Schluessel ("UNPROTECTED PRIVATE KEY FILE").
+function Protect-KeyFile {
+    param([string]$Pfad)
+    # Per SID statt Benutzername: klappt auch bei Microsoft-/AzureAD-/Domain-Konten.
+    try {
+        $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $null = & icacls.exe $Pfad '/inheritance:r' '/grant:r' ('*' + $sid + ':F') 2>&1
+        if ($LASTEXITCODE -ne 0) { Show-Warn ('Dateirechte nicht gesetzt: ' + $Pfad + ' (bitte nur fuer dich lesbar machen)') }
+    } catch { Show-Warn ('Dateirechte nicht gesetzt: ' + $Pfad) }
+}
+
 function Read-ServerEnv {
     $script:S_Phase    = ''
     $script:S_Admin    = ''
@@ -308,6 +348,7 @@ function Read-ServerEnv {
     $script:S_Watchdog = ''
     $script:S_ServerIp = ''
     $script:S_AppDir   = ''
+    $script:S_AppHost  = ''
 
     $befehl = 'sudo cat ' + $SrvState + '/laptop.env 2>/dev/null || cat ' + $SrvState + '/laptop.env 2>/dev/null'
     $r = Invoke-Quiet 'ssh.exe' @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', $Name, $befehl)
@@ -323,6 +364,7 @@ function Read-ServerEnv {
         if ($text -match '^watchdog=(.*)$')       { $script:S_Watchdog = $matches[1]; continue }
         if ($text -match '^server_ip=(.*)$')      { $script:S_ServerIp = $matches[1]; continue }
         if ($text -match '^app_dir=(.*)$')        { $script:S_AppDir   = $matches[1]; continue }
+        if ($text -match '^app_ssh_host=(.*)$')   { $script:S_AppHost  = $matches[1]; continue }
     }
 }
 
@@ -757,30 +799,71 @@ Show-Step 'Schritt 6 · Daten fuer die Hermes-App'
 $AppLocal = Join-Path $HOME ('hermes-shield-app-' + $Name)
 if (-not (Test-Path -LiteralPath $AppLocal)) { $null = New-Item -ItemType Directory -Path $AppLocal -Force }
 $AppDir = $S_AppDir; if ($AppDir -eq '') { $AppDir = $SrvState + '/app' }
-$geholt = 0
+$AppMdLocal = Join-Path $AppLocal 'ZUGANGSDATEN.md'
+$DeskAlias  = $Name + '-desktop'
+$DeskKey    = Join-Path $KeyDir $DeskAlias
+# Nur was du brauchst. Alte Dateien frueherer Versionen weg, damit nichts verwirrt.
+foreach ($alt in @('hermes-app-key', 'hermes-app-key.pub', 'verbindung.json', 'hermes-desktop-key', 'hermes-desktop-key.pub')) {
+    $p = Join-Path $AppLocal $alt
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+}
 $dateien = @(
+    @('ZUGANGSDATEN.md', ($AppDir + '/ZUGANGSDATEN.md')),
     @('verbindung.txt', ($AppDir + '/verbindung.txt')),
-    @('verbindung.json', ($AppDir + '/verbindung.json')),
-    @('hermes-app-key', ($AppDir + '/hermes-app-key')),
-    @('hermes-app-key.pub', ($AppDir + '/hermes-app-key.pub')),
+    @('hermes-handy-key', ($AppDir + '/hermes-handy-key')),
     @('wireguard-handy.conf', ($SrvState + '/wireguard/handy.conf'))
 )
 foreach ($d in $dateien) {
     $r = Invoke-Quiet 'ssh.exe' @('-o', 'BatchMode=yes', $Name, ('sudo cat ' + $d[1]))
     if ($r.Code -eq 0 -and $r.Out.Count -gt 0) {
-        Write-TextFileNoBom -Path (Join-Path $AppLocal $d[0]) -Text (((@($r.Out)) -join "`n") + "`n")
-        $geholt = $geholt + 1
+        $ziel = Join-Path $AppLocal $d[0]
+        Write-TextFileNoBom -Path $ziel -Text (((@($r.Out)) -join "`n") + "`n")
+        Protect-KeyFile $ziel
     }
 }
-if ($geholt -ge 3) {
-    Show-Ok ('Alles liegt in: ' + $AppLocal)
-    Show-Say '    verbindung.txt          alle Felder fuer die App, zum Abtippen'
-    Show-Say '    hermes-app-key          die Schluesseldatei ("Import a private key")'
-    Show-Say '    wireguard-handy.conf    der Tunnel fuers Handy'
-    Show-Say '    verbindung.json         dasselbe maschinenlesbar'
-    try { Start-Process explorer.exe $AppLocal } catch { }
+
+# --- Desktop-App: Schluessel + ~/.ssh/config, dann genau so testen wie die App ---
+$deskOk = $false
+$rk = Invoke-Quiet 'ssh.exe' @('-o', 'BatchMode=yes', $Name, ('sudo cat ' + $AppDir + '/hermes-desktop-key'))
+if ($rk.Code -eq 0 -and $rk.Out.Count -gt 0) {
+    if (-not (Test-Path -LiteralPath $KeyDir)) { $null = New-Item -ItemType Directory -Path $KeyDir -Force }
+    Write-TextFileNoBom -Path $DeskKey -Text (((@($rk.Out)) -join "`n") + "`n")
+    Protect-KeyFile $DeskKey
+    $deskHost = $S_AppHost; if ($deskHost -eq '') { $deskHost = $TunnelIp }
+    Write-DesktopSshConfig $DeskAlias $deskHost 'hermes' $DeskKey
+    Show-Ok ('Desktop-App vorbereitet: Eintrag "' + $DeskAlias + '" in ~/.ssh/config')
+    $t = Invoke-Quiet 'ssh.exe' @('-n', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=accept-new', $DeskAlias, 'command -v hermes >/dev/null && echo HERMES_OK')
+    if ((@($t.Out) -join ' ') -match 'HERMES_OK') {
+        Show-Ok 'Desktop-Test: klappt (genau so verbindet sich die App)'
+        $deskOk = $true
+    } else {
+        Show-Warn 'Desktop-Test hat nicht geklappt. WireGuard auf dem Laptop AN? Dann start.ps1 nochmal starten.'
+    }
 } else {
-    Show-Warn ('App-Daten konnten nicht geholt werden. Auf dem Server: sudo ' + $ServerDir + '/install.sh --app-info')
+    Show-Warn 'Kein Desktop-Schluessel vom Server bekommen. start.ps1 einfach nochmal starten.'
+}
+
+# --- Die eine Datei: Platzhalter fuellen, Status anhaengen ---------------------
+if (Test-Path -LiteralPath $AppMdLocal) {
+    $md = [System.IO.File]::ReadAllText($AppMdLocal).Replace('<name>', $Name)
+    if ($deskOk) { $status = 'klappt' } else { $status = 'noch nicht (WireGuard AN, dann start.ps1 nochmal)' }
+    $md = $md + "`n---`n`n**Geprueft am " + (Get-Date -Format 'dd.MM.yyyy HH:mm') + ' von deinem Laptop:** Desktop-Zugang ' + $status + "`n"
+    Write-TextFileNoBom -Path $AppMdLocal -Text $md
+    Protect-KeyFile $AppMdLocal
+
+    Show-Ok ('Alles liegt in: ' + $AppLocal)
+    Show-Say '    ZUGANGSDATEN.md         <- DIE Anleitung. Alles steht hier drin.'
+    Show-Say '    hermes-handy-key        Schluessel fuer die Handy-App'
+    Show-Say '    wireguard-handy.conf    Tunnel fuers Handy'
+    Show-Say '    verbindung.txt          Kurzfassung zum Abtippen'
+    Write-Host ''
+    Write-Host ('  Hier ansehen: ' + $AppMdLocal) -ForegroundColor White
+    Show-Say  ('  Link:         file:///' + ($AppMdLocal -replace '\\', '/'))
+    Write-Host ''
+    # Gleich oeffnen, damit niemand suchen muss.
+    try { Start-Process notepad.exe $AppMdLocal } catch { try { Start-Process explorer.exe $AppLocal } catch { } }
+} else {
+    Show-Warn 'App-Daten konnten nicht geholt werden. start.ps1 einfach nochmal starten.'
 }
 
 if (Read-YesNo 'QR-Codes fuers Handy jetzt anzeigen (Tunnel + Schluessel)?' 'j') {
@@ -795,9 +878,13 @@ Write-Host ''
 Write-Host '  So kommst du ab jetzt rein:' -ForegroundColor White
 Show-Say ('   Server:     Tunnel an, dann  ssh ' + $Name + '   (Benutzer ' + (Get-State 'user') + ')')
 Show-Say  '   Hermes:     schreib ihm im Messenger, den du eingerichtet hast'
-Show-Say  '   Handy-App:  1. WireGuard-App: Tunnel AN'
-Show-Say ('               2. Hermes-App -> Connect: Felder aus ' + (Join-Path $AppLocal 'verbindung.txt'))
-Show-Say  '               3. SSH authentication -> Private key -> Paste (QR) oder Import (Datei)'
+Write-Host ''
+Write-Host '   Jetzt nur noch die Apps einrichten:' -ForegroundColor White
+Show-Say  ('   -> Oeffne  ' + $AppMdLocal)
+Show-Say   '   -> Mach Schritt fuer Schritt, was dort steht. Mehr nicht.'
+Write-Host ''
+Show-Say   '   Kurz:  Handy  = Benutzer hermes + Schluessel hermes-handy-key'
+Show-Say  ('          Laptop = Desktop-App -> SSH host  ' + $DeskAlias)
 Write-Host ''
 Write-Host ('  Wichtig: Der Ordner ' + $AppLocal + ' ist dein Generalschluessel.') -ForegroundColor Yellow
 Show-Say  '  Nach dem Eintragen in die App loeschen oder in deinen Passwortmanager legen.'

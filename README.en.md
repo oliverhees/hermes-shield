@@ -177,7 +177,8 @@ The script tests `ssh` through the tunnel. Once it works, **everything goes thro
 
 ### Step 8 · Done
 
-- All app data is on your laptop in **`~/hermes-shield-app-<name>/`**
+- The guide **`ZUGANGSDATEN.md`** opens by itself. It lives in **`~/hermes-shield-app-<name>/`**
+- Just follow it step by step: phone (4 steps), desktop (3 steps)
 - If you want, the script shows the **QR codes** for your phone (tunnel + key)
 
 > 🔐 The `hermes-shield-app-<name>` folder is your **master key**. Delete it after setting up the app, or move it into your password manager.
@@ -254,36 +255,54 @@ Enable later: `sudo /opt/hermes-shield/install.sh --hermes-apt`
 
 ## 📱 Connect the Hermes app
 
-The Hermes app connects like this:
+The Hermes app can do two things over SSH:
+
+- 💬 **SSH connection (chat):** it logs in, runs Hermes commands on the server (`hermes gateway attach`) and talks to the webapp on `127.0.0.1:9120` through a tunnel.
+- 🖥️ **Terminal connection:** a real shell on the server, over SSH or Mosh.
 
 ```
-Phone ──WireGuard──▶ server ──SSH tunnel──▶ 127.0.0.1:9120 (Hermes webapp)
+Phone ──WireGuard──▶ Server ──SSH (user hermes)──▶ Hermes + 127.0.0.1:9120
 ```
 
-hermes-shield creates:
+Both only work as user **`hermes`**, the user Hermes lives in. hermes-shield creates:
 
-- 👤 SSH user **`hermesapp`** that may **only** open the tunnel to `127.0.0.1:9120` (no shell, no terminal, no other targets)
-- 🔑 its own **key file** `hermes-app-key` (ed25519, OpenSSH format)
+- 🔑 a dedicated **key file** `hermes-handy-key` for user `hermes` (used for the SSH connection **and** the terminal)
 - 🔒 a username + random password for the Hermes webapp
+- 🧱 limits: forwarding to `127.0.0.1` only, no `-R`, no agent forwarding, no root, no sudo (except `hermes-apt`)
+- 🐚 `mosh` for the terminal (reachable only through the tunnel)
+
+For advanced users: the restricted user `hermesapp` (chat tunnel only, no terminal) still exists on the server. The guide deliberately does not use it, so there is only **one** way.
 
 ### The fields in the app
 
-| App field | Value |
+**SSH connection**
+
+| Field in the app | Value |
 |---|---|
 | SSH host | `10.9.0.1` (after lockdown) · before that the public IP |
 | SSH port | `22` |
-| SSH username | `hermesapp` |
-| SSH authentication | **Private key** → Import or Paste |
+| SSH username | `hermes` |
+| SSH authentication | **Private key** → `hermes-handy-key` (import or paste) |
 | Gateway host | `127.0.0.1` |
 | Gateway port | `9120` |
 | Name | anything, e.g. `Hermes` |
 | Sign In → Method | **Password** |
 | Username / Password | in `verbindung.txt` |
 
+**Terminal connection**
+
+| Field in the app | Value |
+|---|---|
+| Host | as above |
+| Username | `hermes` |
+| SSH Port | `22` |
+| Terminal Protocol | **SSH** (or Mosh, only with the tunnel ON) |
+| Private Key | the same: `hermes-handy-key` |
+
 ### Getting the key file onto your phone
 
 - **Option A · QR code (easiest):** the script shows the key as a QR code. Scan it with your phone camera → copy the text → tap **Paste** in the app
-- **Option B · File:** transfer `hermes-app-key` via cable, AirDrop or Nearby Share → **Import a private key** in the app
+- **Option B · File:** transfer `hermes-handy-key` via cable, AirDrop or Nearby Share → **Import a private key** in the app
 
 > ⚠️ After lockdown: **turn the WireGuard tunnel ON first, then connect in the app.**
 
@@ -295,6 +314,35 @@ Show the data and QR codes again later:
 ssh hermes sudo /opt/hermes-shield/install.sh --app-info    # app data + key QR
 ssh hermes sudo /opt/hermes-shield/install.sh --handy-qr    # WireGuard QR for the phone
 ```
+
+### 💻 Connect the desktop app (Mac, Windows, Linux)
+
+Like the phone app, the desktop app logs in over SSH and **runs Hermes commands on the server** (`command -v hermes`, `hermes gateway attach` …). It must log in as **`hermes`**, with its **own** key.
+- ❌ With `hermesapp` it reports *"Hermes is not installed on the remote host"*.
+
+hermes-shield sets this up for you:
+
+- 🔑 a separate key `hermes-desktop-key`, only for the desktop app
+- 📝 an entry **`<name>-desktop`** in your `~/.ssh/config` (user `hermes`, that key)
+- 🧪 a test from your laptop, exactly like the app does it
+
+**In the desktop app** (WireGuard ON):
+
+1. **Settings → Machines → Add** → type **SSH**
+2. **SSH host:** `<name>-desktop`
+3. **Hermes path:** `/home/hermes/.local/bin/hermes` (may stay empty)
+4. **Save connection** → **Test** → *"Reachable"* ✅
+
+Plan B without SSH: type **Remote machine**, URL `http://10.9.0.1:9120`, **Sign in** with the same credentials as the phone app.
+
+Already installed? Just run `start.sh` / `start.ps1` again, the desktop access gets added. Or on the server: `sudo /opt/hermes-shield/install.sh --desktop`
+
+### 📄 All credentials in one file
+
+At the end your laptop has **`~/hermes-shield-app-<name>/ZUGANGSDATEN.md`** (the script prints the path and a `file://` link): phone app, desktop app, WireGuard configs, troubleshooting.
+
+> 🔐 This file is a **master key**. Put it into your password manager (secure note), then delete it.
+
 
 ---
 
@@ -331,6 +379,7 @@ With `--apply` you test SSH and the firewall yourself in a **second terminal** a
 | `--app` | create Hermes app access |
 | `--hermes-apt` | let Hermes install packages (`sudo hermes-apt`, no root) |
 | `--app-info` | show app data and key QR again |
+| `--desktop` | add or renew access for the desktop and phone app (SSH + terminal, user `hermes`) |
 | `--app-new-password` | new password for the app sign-in, tested right away |
 | `--handy-qr` | show the phone's WireGuard QR again |
 | `--lockdown` | SSH only through the tunnel |

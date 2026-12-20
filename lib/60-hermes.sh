@@ -40,8 +40,7 @@ phase_hermes() {
   if [ "$DRY_RUN" != "1" ]; then
     [ -x "$(hermes_bin)" ] || die "Hermes ist nach der Installation nicht da." \
       "Log ansehen: /home/$HERMES_USER/.hermes/logs/install.log"
-    grep -q '.local/bin' "/home/$HERMES_USER/.bashrc" 2>/dev/null \
-      || printf '\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "/home/$HERMES_USER/.bashrc"
+    hermes_path_setup   # PATH oben in ~/.bashrc, als $HERMES_USER geschrieben (lib/70-app.sh)
     local v; v="$(as_hermes "hermes --version" 2>/dev/null | head -n1)"
     ok "Hermes installiert${v:+: $v}"
     state_set "hermes.version" "${v:-unbekannt}"
