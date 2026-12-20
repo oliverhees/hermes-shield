@@ -327,6 +327,42 @@ ssh hermes sudo /opt/hermes-shield/install.sh --app-info    # App-Daten + Schlü
 ssh hermes sudo /opt/hermes-shield/install.sh --handy-qr    # WireGuard-QR fürs Handy
 ```
 
+### 💻 Desktop-App verbinden (Mac, Windows, Linux)
+
+Die Desktop-App arbeitet **anders** als die Handy-App:
+
+- 📱 Handy-App: baut nur einen Tunnel zur Webapp → Benutzer `hermesapp` reicht.
+- 💻 Desktop-App: loggt sich per SSH ein und **startet Hermes-Befehle auf dem Server** (`command -v hermes`, `hermes gateway attach` …). Sie muss deshalb als **`hermes`** rein, dort wohnt Hermes.
+- ❌ Mit `hermesapp` meldet sie *"Hermes is not installed on the remote host"*.
+
+hermes-shield richtet das automatisch ein:
+
+- 🔑 eigener Schlüssel `hermes-desktop-key` nur für die Desktop-App
+- 📝 Eintrag **`<name>-desktop`** in deiner `~/.ssh/config` (Benutzer `hermes`, dieser Schlüssel)
+- 🧪 Test vom Laptop aus, genau wie die App ihn macht
+
+**In der Desktop-App** (WireGuard AN):
+
+1. **Settings → Machines → Add** → Art **SSH**
+2. **SSH host:** `<name>-desktop`
+3. **Hermes path:** `/home/hermes/.local/bin/hermes` (darf auch leer bleiben)
+4. **Save connection** → **Test** → *"Reachable"* ✅
+
+Plan B ohne SSH: Art **Remote machine**, URL `http://10.9.0.1:9120`, **Sign in** mit denselben Daten wie in der Handy-App.
+
+Schon installiert? Einfach `start.sh` / `start.ps1` nochmal starten. Der Desktop-Zugang wird nachgerüstet. Oder auf dem Server: `sudo /opt/hermes-shield/install.sh --desktop`
+
+### 📄 Alle Zugangsdaten in einer Datei
+
+Am Ende liegt auf deinem Laptop **`~/hermes-shield-app-<name>/ZUGANGSDATEN.md`**. Das Script zeigt den Pfad und einen `file://`-Link. Drin steht alles:
+
+- 📱 Handy-App: alle Felder + Schlüssel
+- 💻 Desktop-App: SSH host, Hermes path, Schlüssel, Plan B
+- 🌐 WireGuard: Handy- und Laptop-Tunnel
+- 🆘 Hilfe-Tabelle für typische Fehler
+
+> 🔐 Die Datei ist ein **Generalschlüssel**. In den Passwortmanager legen (sichere Notiz), danach löschen.
+
 ---
 
 ## 🔧 Von Hand (ohne Laptop-Script)
@@ -342,7 +378,7 @@ cd /opt/hermes-shield
 sudo ./install.sh                  # 1. Trockenlauf: zeigt nur, was passieren würde
 sudo ./install.sh --apply          # 2. Tunnel, SSH, Firewall, Hermes
 sudo ./install.sh --hermes-setup   # 3. Modell + Messenger
-sudo ./install.sh --app            # 4. Zugang für die Hermes-App
+sudo ./install.sh --app            # 4. Zugang für die Hermes-App (Handy + Desktop)
 #    Laptop-Tunnel aktivieren, dann:  ssh root@10.9.0.1
 sudo ./install.sh --lockdown       # 5. SSH nur noch durch den Tunnel
 ```
@@ -362,6 +398,7 @@ Bei `--apply` testest du nach SSH und Firewall selbst in einem **zweiten Termina
 | `--app` | Zugang für die Hermes-App anlegen |
 | `--hermes-apt` | Hermes Pakete installieren lassen (`sudo hermes-apt`, ohne root) |
 | `--app-info` | App-Daten und Schlüssel-QR nochmal anzeigen |
+| `--desktop` | Zugang für die Desktop-App nachrüsten oder erneuern (Benutzer `hermes`) |
 | `--app-new-password` | neues Passwort für die App-Anmeldung, wird gleich getestet |
 | `--handy-qr` | WireGuard-QR fürs Handy nochmal anzeigen |
 | `--lockdown` | SSH nur noch durch den Tunnel |

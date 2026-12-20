@@ -29,6 +29,8 @@ phase_report() {
   fi
   systemctl is-enabled "$UPDATE_UNIT.timer" >/dev/null 2>&1 && ok "Auto-Update jede Nacht" || warn "Auto-Update aus"
   [ -f "$APP_KEY" ] && ok "App-Zugang angelegt ($APP_DIR)" || skip "App-Zugang noch nicht angelegt (--app)"
+  [ -f "$DESKTOP_KEY" ] && ok "Desktop-App-Zugang angelegt (Benutzer $HERMES_USER)" || skip "Desktop-App-Zugang noch nicht angelegt (--desktop)"
+  [ -f "$APP_MD" ] && ok "Alle Zugangsdaten in einer Datei: $APP_MD"
   [ "${MODUS:-}" = "setup" ] && return 0
 
   local ip; ip="$(state_get server.public_ip)"

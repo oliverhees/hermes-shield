@@ -38,6 +38,7 @@ usage() {
     sudo ./install.sh --status        Zustand, Hermes-Version, Timer
     sudo ./install.sh --update        Hermes jetzt sofort aktualisieren
     sudo ./install.sh --app-info      App-Daten und Schluessel-QR nochmal anzeigen
+    sudo ./install.sh --desktop       Zugang fuer die Desktop-App (nachruesten/erneuern)
     sudo ./install.sh --app-new-password  neues Passwort fuer die App-Anmeldung (testet es auch)
     sudo ./install.sh --handy-qr      WireGuard-QR fuers Handy nochmal anzeigen
     sudo ./install.sh --hermes-apt    Hermes Pakete installieren lassen (sudo hermes-apt, ohne root)
@@ -62,6 +63,7 @@ while [ $# -gt 0 ]; do
     --app)          MODUS="app"; DRY_RUN=0 ;;
     --hermes-apt)   MODUS="hermes-apt"; DRY_RUN=0 ;;
     --app-info)     MODUS="app-info"; DRY_RUN=0 ;;
+    --desktop)      MODUS="desktop"; DRY_RUN=0 ;;
     --app-new-password) MODUS="app"; DRY_RUN=0; APP_NEW_PW=1 ;;
     --handy-qr)     MODUS="handy-qr"; DRY_RUN=0 ;;
     --hermes-setup) MODUS="hermes-setup"; DRY_RUN=0 ;;
@@ -113,6 +115,8 @@ case "$MODUS" in
       ok "$(as_hermes "hermes --version" 2>/dev/null | head -n1)"
       as_hermes "systemctl --user is-active hermes-gateway" >/dev/null 2>&1 \
         && ok "Gateway-Dienst laeuft" || skip "Gateway-Dienst laeuft nicht (--hermes-setup)"
+      [ -f "$DESKTOP_KEY" ] && ok "Desktop-App-Zugang eingerichtet (Benutzer $HERMES_USER)" \
+        || skip "Desktop-App-Zugang fehlt (--desktop)"
       systemctl is-enabled "$UPDATE_UNIT.timer" >/dev/null 2>&1 \
         && ok "Auto-Update aktiv, naechster Lauf: $(systemctl show "$UPDATE_UNIT.timer" -p NextElapseUSecRealtime --value 2>/dev/null)" \
         || warn "Auto-Update nicht aktiv"
@@ -177,6 +181,10 @@ case "$MODUS" in
     app_show
     ;;
 
+  desktop)
+    banner; need_root; detect_system; app_desktop_upgrade
+    ;;
+
   handy-qr)
     need_root
     [ -f "$WG_DIR/handy.conf" ] || die "Es gibt noch keinen Handy-Tunnel." "Erst --apply oder --setup."
@@ -223,7 +231,11 @@ case "$MODUS" in
     else
       skip "Hermes ist schon eingerichtet und laeuft"
     fi
-    state_has "phase.app" || phase_app
+    if ! state_has "phase.app"; then
+      phase_app
+    elif [ ! -f "$DESKTOP_KEY" ] || [ ! -f "$APP_MD" ] || [ ! -f "$APP_SSHD_DROPIN" ]; then
+      app_desktop_upgrade   # aeltere Installation: Desktop-Zugang nachruesten
+    fi
     phase_lockdown
     phase_report
     laptop_env_set "phase" "done"

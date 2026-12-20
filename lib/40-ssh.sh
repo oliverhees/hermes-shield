@@ -3,8 +3,8 @@
 #
 # Nur noch Schluessel, kein Passwort. root bleibt per Schluessel erlaubt
 # (prohibit-password), damit du dich nicht ohne Admin-Benutzer aussperrst.
-# Der Hermes-Benutzer bekommt gar keinen SSH-Zugang (AllowUsers-frei, aber
-# ohne Schluessel und mit gesperrtem Passwort).
+# Der Hermes-Benutzer hat ein gesperrtes Passwort. SSH bekommt er nur ueber den
+# eigenen Desktop-App-Schluessel aus Phase 8 (restrict, nur Loopback-Weiterleitung).
 # Port bleibt 22: ein Port-Wechsel bringt fast nichts und ist die haeufigste
 # Aussperr-Ursache bei Anfaengern.
 #

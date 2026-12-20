@@ -296,6 +296,38 @@ ssh hermes sudo /opt/hermes-shield/install.sh --app-info    # app data + key QR
 ssh hermes sudo /opt/hermes-shield/install.sh --handy-qr    # WireGuard QR for the phone
 ```
 
+### 💻 Connect the desktop app (Mac, Windows, Linux)
+
+The desktop app works **differently** from the phone app:
+
+- 📱 Phone app: only opens a tunnel to the webapp → user `hermesapp` is enough.
+- 💻 Desktop app: logs in over SSH and **runs Hermes commands on the server** (`command -v hermes`, `hermes gateway attach` …). It must log in as **`hermes`**, the user Hermes lives in.
+- ❌ With `hermesapp` it reports *"Hermes is not installed on the remote host"*.
+
+hermes-shield sets this up for you:
+
+- 🔑 a separate key `hermes-desktop-key`, only for the desktop app
+- 📝 an entry **`<name>-desktop`** in your `~/.ssh/config` (user `hermes`, that key)
+- 🧪 a test from your laptop, exactly like the app does it
+
+**In the desktop app** (WireGuard ON):
+
+1. **Settings → Machines → Add** → type **SSH**
+2. **SSH host:** `<name>-desktop`
+3. **Hermes path:** `/home/hermes/.local/bin/hermes` (may stay empty)
+4. **Save connection** → **Test** → *"Reachable"* ✅
+
+Plan B without SSH: type **Remote machine**, URL `http://10.9.0.1:9120`, **Sign in** with the same credentials as the phone app.
+
+Already installed? Just run `start.sh` / `start.ps1` again, the desktop access gets added. Or on the server: `sudo /opt/hermes-shield/install.sh --desktop`
+
+### 📄 All credentials in one file
+
+At the end your laptop has **`~/hermes-shield-app-<name>/ZUGANGSDATEN.md`** (the script prints the path and a `file://` link): phone app, desktop app, WireGuard configs, troubleshooting.
+
+> 🔐 This file is a **master key**. Put it into your password manager (secure note), then delete it.
+
+
 ---
 
 ## 🔧 Manual mode (without the laptop script)
@@ -331,6 +363,7 @@ With `--apply` you test SSH and the firewall yourself in a **second terminal** a
 | `--app` | create Hermes app access |
 | `--hermes-apt` | let Hermes install packages (`sudo hermes-apt`, no root) |
 | `--app-info` | show app data and key QR again |
+| `--desktop` | add or renew access for the desktop app (user `hermes`) |
 | `--app-new-password` | new password for the app sign-in, tested right away |
 | `--handy-qr` | show the phone's WireGuard QR again |
 | `--lockdown` | SSH only through the tunnel |

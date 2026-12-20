@@ -16,13 +16,19 @@ hermes-shield läuft als root auf fremden Servern und erzeugt Zugangsschlüssel.
 ## Was zählt · What counts
 
 - Das Script kann den Zugang kappen, **ohne** dass vorher ein Rückfall-Timer scharf ist
-- Der App-Benutzer (`hermesapp`) kann mehr als den Tunnel zu `127.0.0.1:9120` (Shell, andere Ziele, Agent-Forwarding)
+- Der App-Benutzer (`hermesapp`) kann mehr als den Tunnel zu `127.0.0.1:9120` (Shell, andere Ziele, Agent-Forwarding, `-R`)
+- Der Desktop-Schlüssel (`hermes-desktop-key`, Benutzer `hermes`) kann mehr als eine Shell als `hermes`: Weiterleitung zu anderen Rechnern als `127.0.0.1`, `-R`, Agent- oder X11-Forwarding, oder irgendetwas mit root-Rechten
 - Der Hermes-Benutzer bekommt Root- oder sudo-Rechte, oder `hermes-apt` lässt sich zu mehr als einer Paketinstallation aus den offiziellen Quellen missbrauchen
 - Schlüssel, Passwörter oder WireGuard-Configs mit zu weiten Dateirechten oder im Log
 - Port 9120 oder ein anderer Hermes-Port wird von außen erreichbar
 - Alles, wodurch der Server am Ende weniger dicht ist als vorher
 
-*Lockout without a timer · the app user can do more than the 9120 tunnel · the Hermes user gets root/sudo · keys, passwords or configs world-readable or logged · port 9120 reachable from outside · anything that leaves the server less secure than before.*
+*Lockout without a timer · the app user can do more than the 9120 tunnel · the desktop key can do more than a shell as `hermes` with loopback-only forwarding · the Hermes user gets root/sudo · keys, passwords or configs world-readable or logged · port 9120 reachable from outside · anything that leaves the server less secure than before.*
+
+## Bewusste Entscheidung · By design
+
+Die Desktop-App von Hermes braucht eine Shell als `hermes` (sie startet `hermes`-Befehle per SSH). Wer `hermes-desktop-key` hat, kann deshalb alles, was Hermes selbst kann, aber nicht mehr: kein root, kein sudo außer `hermes-apt`, Weiterleitung nur auf `127.0.0.1`.
+*The Hermes desktop app needs a shell as `hermes`. Holding `hermes-desktop-key` equals what Hermes itself can do, nothing more.*
 
 ## Was nicht zählt · Not a security issue
 
