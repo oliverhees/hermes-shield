@@ -680,7 +680,21 @@ while :; do
     continue
   fi
   [ "$S_PHASE" = "done" ] && break
-  if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -eq 255 ]; then
+    # 255 = ssh selbst kam nicht durch (nicht das Server-Script).
+    warn "Der Server laesst gerade keine SSH-Verbindung zu."
+    say "  Haeufigster Grund: zu viele Verbindungen in kurzer Zeit -> die Firewall"
+    say "  bremst kurz. Das loest sich von selbst. Wir warten 45 Sekunden."
+    sleep 45
+    if ! ssh_ok; then
+      warn "Immer noch kein Zugang: ${SSH_LAST_ERR:-unbekannter Fehler}"
+      say "  Hilfe: In der Web-Konsole deines Anbieters als root einloggen und eingeben:"
+      say "    ufw allow 22/tcp"
+      say "    ufw delete limit 22/tcp"
+      say "  Danach hier weitermachen."
+    fi
+    ask_yn "Nochmal versuchen?" "j" || exit 1
+  elif [ "$rc" -ne 0 ]; then
     warn "Der Server-Teil ist mit Fehler beendet (Code $rc). Siehe Ausgabe oben."
     ask_yn "Nochmal versuchen?" "j" || exit 1
   fi
