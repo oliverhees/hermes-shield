@@ -38,7 +38,7 @@ usage() {
     sudo ./install.sh --status        Zustand, Hermes-Version, Timer
     sudo ./install.sh --update        Hermes jetzt sofort aktualisieren
     sudo ./install.sh --app-info      App-Daten und Schluessel-QR nochmal anzeigen
-    sudo ./install.sh --desktop       Zugang fuer die Desktop-App (nachruesten/erneuern)
+    sudo ./install.sh --desktop       Zugang fuer Desktop- + Handy-App (SSH, Terminal) nachruesten
     sudo ./install.sh --app-new-password  neues Passwort fuer die App-Anmeldung (testet es auch)
     sudo ./install.sh --handy-qr      WireGuard-QR fuers Handy nochmal anzeigen
     sudo ./install.sh --hermes-apt    Hermes Pakete installieren lassen (sudo hermes-apt, ohne root)
@@ -115,8 +115,8 @@ case "$MODUS" in
       ok "$(as_hermes "hermes --version" 2>/dev/null | head -n1)"
       as_hermes "systemctl --user is-active hermes-gateway" >/dev/null 2>&1 \
         && ok "Gateway-Dienst laeuft" || skip "Gateway-Dienst laeuft nicht (--hermes-setup)"
-      [ -f "$DESKTOP_KEY" ] && ok "Desktop-App-Zugang eingerichtet (Benutzer $HERMES_USER)" \
-        || skip "Desktop-App-Zugang fehlt (--desktop)"
+      [ -f "$DESKTOP_KEY" ] && [ -f "$HANDY_KEY" ] && ok "Zugang Desktop- + Handy-App eingerichtet (Benutzer $HERMES_USER)" \
+        || skip "Zugang Desktop-/Handy-App fehlt (--desktop)"
       systemctl is-enabled "$UPDATE_UNIT.timer" >/dev/null 2>&1 \
         && ok "Auto-Update aktiv, naechster Lauf: $(systemctl show "$UPDATE_UNIT.timer" -p NextElapseUSecRealtime --value 2>/dev/null)" \
         || warn "Auto-Update nicht aktiv"
@@ -233,7 +233,7 @@ case "$MODUS" in
     fi
     if ! state_has "phase.app"; then
       phase_app
-    elif [ ! -f "$DESKTOP_KEY" ] || [ ! -f "$APP_MD" ] || [ ! -f "$APP_SSHD_DROPIN" ]; then
+    elif [ ! -f "$DESKTOP_KEY" ] || [ ! -f "$HANDY_KEY" ] || [ ! -f "$APP_MD" ] || [ ! -f "$APP_SSHD_DROPIN" ]; then
       app_desktop_upgrade   # aeltere Installation: Desktop-Zugang nachruesten
     fi
     phase_lockdown

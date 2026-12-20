@@ -808,6 +808,8 @@ $dateien = @(
     @('verbindung.json', ($AppDir + '/verbindung.json')),
     @('hermes-app-key', ($AppDir + '/hermes-app-key')),
     @('hermes-app-key.pub', ($AppDir + '/hermes-app-key.pub')),
+    @('hermes-handy-key', ($AppDir + '/hermes-handy-key')),
+    @('hermes-handy-key.pub', ($AppDir + '/hermes-handy-key.pub')),
     @('hermes-desktop-key', ($AppDir + '/hermes-desktop-key')),
     @('hermes-desktop-key.pub', ($AppDir + '/hermes-desktop-key.pub')),
     @('ZUGANGSDATEN.md', ($AppDir + '/ZUGANGSDATEN.md')),
@@ -873,7 +875,8 @@ if ($geholt -ge 2) {
     Show-Ok ('Alles liegt in: ' + $AppLocal)
     Show-Say '    ZUGANGSDATEN.md         ALLES in einer Datei: Handy, Desktop, Tunnel, Hilfe'
     Show-Say '    verbindung.txt          Kurzfassung Handy-App, zum Abtippen'
-    Show-Say '    hermes-app-key          Schluessel Handy-App ("Import a private key")'
+    Show-Say '    hermes-handy-key        Schluessel Handy-App: SSH-Verbindung + Terminal (Benutzer hermes)'
+    Show-Say '    hermes-app-key          eingeschraenkter Handy-Zugang, nur Chat (Benutzer hermesapp)'
     Show-Say '    hermes-desktop-key      Schluessel Desktop-App (schon in ~/.ssh/config eingetragen)'
     Show-Say '    wireguard-handy.conf    der Tunnel fuers Handy'
     if (Test-Path -LiteralPath $AppMdLocal) {
@@ -900,8 +903,8 @@ Write-Host '  So kommst du ab jetzt rein:' -ForegroundColor White
 Show-Say ('   Server:     Tunnel an, dann  ssh ' + $Name + '   (Benutzer ' + (Get-State 'user') + ')')
 Show-Say  '   Hermes:     schreib ihm im Messenger, den du eingerichtet hast'
 Show-Say  '   Handy-App:  1. WireGuard-App: Tunnel AN'
-Show-Say ('               2. Hermes-App -> Connect: Felder aus ' + (Join-Path $AppLocal 'verbindung.txt'))
-Show-Say  '               3. SSH authentication -> Private key -> Paste (QR) oder Import (Datei)'
+Show-Say ('               2. Hermes-App -> SSH-Verbindung + Terminal Connection: Felder aus ' + (Join-Path $AppLocal 'verbindung.txt'))
+Show-Say  '               3. Benutzer hermes, Private key: hermes-handy-key (Paste per QR oder Import)'
 Show-Say  '   Desktop-App: Tunnel an -> Settings -> Machines -> Add -> SSH'
 Show-Say ('               SSH host:  ' + $DeskAlias + '     (Benutzer hermes, Schluessel ist eingetragen)')
 Write-Host ''

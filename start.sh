@@ -699,6 +699,7 @@ DESK_KEY="$KEY_DIR/$DESK_ALIAS"
 geholt=0
 ( umask 077
   for f in verbindung.txt verbindung.json hermes-app-key hermes-app-key.pub \
+           hermes-handy-key hermes-handy-key.pub \
            hermes-desktop-key hermes-desktop-key.pub ZUGANGSDATEN.md; do
     ssh -o BatchMode=yes "$NAME" "sudo cat $APPDIR/$f" > "$APP_LOCAL/$f" 2>/dev/null || rm -f "$APP_LOCAL/$f"
   done
@@ -761,7 +762,8 @@ if [ "$geholt" -ge 2 ]; then
   ok "Alles liegt in: $APP_LOCAL"
   say "    ZUGANGSDATEN.md         ALLES in einer Datei: Handy, Desktop, Tunnel, Hilfe"
   say "    verbindung.txt          Kurzfassung Handy-App, zum Abtippen"
-  say "    hermes-app-key          Schluessel Handy-App (\"Import a private key\")"
+  say "    hermes-handy-key        Schluessel Handy-App: SSH-Verbindung + Terminal (Benutzer hermes)"
+  say "    hermes-app-key          eingeschraenkter Handy-Zugang, nur Chat (Benutzer hermesapp)"
   say "    hermes-desktop-key      Schluessel Desktop-App (schon in ~/.ssh/config eingetragen)"
   say "    wireguard-handy.conf    der Tunnel fuers Handy"
   if [ -s "$APP_MD_LOCAL" ]; then
@@ -791,8 +793,8 @@ cat <<FERTIG
    Server:     Tunnel an, dann  ssh $NAME     (Benutzer $(state_get user), Schluessel in $KEY_DIR)
    Hermes:     schreib ihm im Messenger, den du eingerichtet hast
    Handy-App:  1. WireGuard-App: Tunnel AN
-               2. Hermes-App → Connect: Felder aus  $APP_LOCAL/verbindung.txt
-               3. SSH authentication → Private key → Paste (QR) oder Import (Datei)
+               2. Hermes-App → SSH-Verbindung + Terminal Connection: Felder aus  $APP_LOCAL/verbindung.txt
+               3. Benutzer hermes, Private key: hermes-handy-key (Paste per QR oder Import)
    Desktop-App: Tunnel an → Settings → Machines → Add → SSH
                SSH host:  $DESK_ALIAS     (Benutzer hermes, Schluessel ist eingetragen)
 
