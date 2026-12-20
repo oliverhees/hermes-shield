@@ -189,7 +189,7 @@ Der Reihe nach passiert:
 
 - **Mac:** Die WireGuard-App öffnet sich. „Tunnel aus Datei importieren“ → die angezeigte Datei → „Aktivieren“
 - **Windows:** WireGuard wird per winget installiert, der Tunnel per Admin-Abfrage eingerichtet
-- **Linux:** automatisch über NetworkManager oder `wg-quick`
+- **Linux:** automatisch. Mit **Wireguird** landet der Tunnel in `/etc/wireguard/` und erscheint dort (sonst F5). Ohne Wireguird über NetworkManager oder `wg-quick`
 
 Das Script testet `ssh` durch den Tunnel. Klappt es, läuft **ab jetzt alles durch den Tunnel**.
 

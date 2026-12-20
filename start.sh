@@ -207,12 +207,19 @@ tunnel_ok() {
 # Schritt 5 · WireGuard auf dem Laptop (sobald der Server die Firewall scharf
 # hat; danach geht es auf dem Server weiter, ab jetzt DURCH den Tunnel)
 # ---------------------------------------------------------------------------
+# Wireguird: GTK-Oberflaeche fuer WireGuard unter Linux. Liest /etc/wireguard.
+wireguird_installed() {
+  command -v wireguird >/dev/null 2>&1 || [ -x /usr/local/bin/wireguird ] || [ -x /opt/wireguird/wireguird ]
+}
+
 setup_tunnel() {
   step "Schritt 5 · Dein Tunnel"
   say "  Gleich ist SSH nur noch durch den Tunnel erreichbar. Ich richte WireGuard"
   say "  auf diesem Rechner ein und schalte den Tunnel ein."
   printf '\n'
   WGCONF="$STATE_HOME/$NAME-laptop.conf"
+  # Linux-Interface-Namen duerfen hoechstens 15 Zeichen haben.
+  WG_IF="${NAME:0:15}"; WG_IF="${WG_IF%-}"
   if [ -n "$S_WGCONF" ]; then
     ssh -o BatchMode=yes "$NAME" "sudo cat $S_WGCONF" > "$WGCONF" 2>/dev/null && chmod 600 "$WGCONF" \
       && ok "Tunnel-Datei geholt: $WGCONF" || warn "Tunnel-Datei konnte nicht geholt werden"
@@ -241,13 +248,33 @@ setup_tunnel() {
         elif command -v pacman >/dev/null 2>&1; then sudo pacman -S --noconfirm wireguard-tools
         else warn "Paketmanager unbekannt, bitte wireguard-tools selbst installieren"; fi
       fi
-      if command -v nmcli >/dev/null 2>&1 && sudo nmcli connection import type wireguard file "$WGCONF" >/dev/null 2>&1; then
-        # nmcli benennt die Verbindung nach dem Dateinamen
-        local cname; cname="$(basename "$WGCONF" .conf)"
+      # Wireguird (und jede andere wg-quick-Oberflaeche) liest NUR /etc/wireguard.
+      # Was der NetworkManager importiert, sieht Wireguird nicht. Darum:
+      # Wireguird da -> /etc/wireguard + wg-quick, sonst NetworkManager.
+      local cname; cname="$(basename "$WGCONF" .conf)"
+      if wireguird_installed || ! command -v nmcli >/dev/null 2>&1; then
+        # Ein frueher per NetworkManager importierter Tunnel wuerde sich mit
+        # diesem streiten (gleiche Adresse) -> weg damit.
+        if command -v nmcli >/dev/null 2>&1 && nmcli -t -f NAME connection show 2>/dev/null | grep -qxF "$cname"; then
+          sudo nmcli connection down "$cname" >/dev/null 2>&1 || true
+          sudo nmcli connection delete "$cname" >/dev/null 2>&1 && ok "Alten NetworkManager-Tunnel $cname entfernt"
+        fi
+        sudo install -d -m 700 /etc/wireguard \
+          && sudo install -m 600 "$WGCONF" "/etc/wireguard/$WG_IF.conf" \
+          && ok "Tunnel abgelegt: /etc/wireguard/$WG_IF.conf"
+        if ip link show "$WG_IF" >/dev/null 2>&1; then
+          ok "Tunnel ist schon an ($WG_IF)"
+        else
+          sudo wg-quick up "$WG_IF" && ok "Tunnel an (wg-quick $WG_IF)"
+        fi
+        wireguird_installed && say "  In Wireguird heisst der Tunnel  $WG_IF  (falls er fehlt: F5 druecken)."
+      elif sudo nmcli connection import type wireguard file "$WGCONF" >/dev/null 2>&1; then
         sudo nmcli connection modify "$cname" connection.autoconnect no >/dev/null 2>&1 || true
         sudo nmcli connection up "$cname" >/dev/null 2>&1 && ok "Tunnel an (NetworkManager: $cname)"
       else
-        sudo cp "$WGCONF" "/etc/wireguard/$NAME.conf" && sudo wg-quick up "$NAME" && ok "Tunnel an (wg-quick $NAME)"
+        sudo install -d -m 700 /etc/wireguard \
+          && sudo install -m 600 "$WGCONF" "/etc/wireguard/$WG_IF.conf" \
+          && sudo wg-quick up "$WG_IF" && ok "Tunnel an (wg-quick $WG_IF)"
       fi
       ;;
   esac
@@ -262,7 +289,7 @@ setup_tunnel() {
       say "  Der Server hat von deinem Laptop noch NIE ein Tunnel-Paket bekommen (UDP $WG_PORT)."
       say "  Haeufigste Ursache: Die Firewall in der Konsole deines Anbieters laesst UDP $WG_PORT nicht durch."
       say "  Dort eine Regel ergaenzen: Eingehend, UDP, Port $WG_PORT, Quelle: alle (IPv4 + IPv6)."
-      say "  Zweite Moeglichkeit: Tunnel auf dem Laptop nicht an (Mac: WireGuard-App, Schalter / Linux: sudo wg-quick up $NAME)."
+      say "  Zweite Moeglichkeit: Tunnel auf dem Laptop nicht an (Mac: WireGuard-App, Schalter / Linux: Wireguird bzw. sudo wg-quick up $WG_IF)."
     fi
     say "  Wenn erledigt: Enter, ich teste nochmal."
     pause_enter
